@@ -1,4 +1,5 @@
-import { useAuthContext, AuthProvider } from './contexts/AuthContext';
+import { useAuthContext } from './contexts/authContext';
+import { AuthProvider } from './contexts/AuthProvider';
 import { Chat } from './components/Chat';
 import { Documents } from './components/Documents';
 

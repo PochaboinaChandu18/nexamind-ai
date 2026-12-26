@@ -6,46 +6,47 @@
 
 const API_BASE_URL = 'http://localhost:8000/api/v1';
 
+type AccessTokenWindow = Window & { __access_token__?: string | null };
+
 /**
  * Get current access token from memory
  * Access tokens are NEVER stored in localStorage, sessionStorage, or cookies
  */
 export const getAccessToken = (): string | null => {
-  return (window as any).__access_token__ || null;
+  return (window as AccessTokenWindow).__access_token__ || null;
 };
 
 /**
  * Store access token in memory only
  */
 export const setAccessToken = (token: string): void => {
-  (window as any).__access_token__ = token;
+  (window as AccessTokenWindow).__access_token__ = token;
 };
 
 /**
  * Clear access token from memory
  */
 export const clearAccessToken = (): void => {
-  delete (window as any).__access_token__;
+  delete (window as AccessTokenWindow).__access_token__;
 };
 
 /**
  * Check if access token exists in memory
  */
 export const hasAccessToken = (): boolean => {
-  return typeof (window as any).__access_token__ === 'string';
+  return typeof (window as AccessTokenWindow).__access_token__ === 'string';
 };
 
 /**
  * Make authenticated API request with credentials: include
  * for HttpOnly cookie support
  */
-export const authRequest = async (
-  endpoint: string,
-  options: RequestInit = {}
-): Promise<Response> => {
+type FetchInit = NonNullable<Parameters<typeof fetch>[1]>;
+
+export const authRequest = async (endpoint: string, options: FetchInit = {}): Promise<Response> => {
   const url = `${API_BASE_URL}${endpoint}`;
 
-  const authOptions: RequestInit = {
+  const authOptions: FetchInit = {
     ...options,
     credentials: 'include', // Required for HttpOnly cookie with SameSite=None
     headers: {
@@ -169,7 +170,7 @@ export const logout = async (): Promise<void> => {
 /**
  * Get current user profile
  */
-export const getProfile = async (): Promise<any> => {
+export const getProfile = async (): Promise<unknown> => {
   const response = await authRequest('/auth/me');
   if (!response.ok) {
     throw new Error('Failed to get profile');

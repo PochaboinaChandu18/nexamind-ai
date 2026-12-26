@@ -1,0 +1,71 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { AuthContext } from './authContext';
+import {
+  refreshAccessToken,
+  loginRequest,
+  logoutRequest,
+  getProfile,
+  type User,
+} from './authService';
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      setIsLoading(true);
+
+      const refreshed = await refreshAccessToken();
+
+      if (refreshed) {
+        const profile = await getProfile();
+        setUser(profile);
+      } else {
+        setError('Session expired. Please log in to continue.');
+      }
+
+      setIsLoading(false);
+    };
+
+    checkAuth();
+  }, []);
+
+  const login = useCallback(async (email: string, password: string): Promise<boolean> => {
+    setError(null);
+    setIsLoading(true);
+
+    const success = await loginRequest(email, password);
+
+    if (success) {
+      const profile = await getProfile();
+      setUser(profile);
+    } else {
+      setError('Invalid credentials');
+    }
+
+    setIsLoading(false);
+    return success;
+  }, []);
+
+  const logout = useCallback(async (): Promise<void> => {
+    await logoutRequest();
+    setUser(null);
+  }, []);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        isLoading,
+        error,
+        login,
+        logout,
+        isAuthenticated: !!user,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};

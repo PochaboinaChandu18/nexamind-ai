@@ -38,7 +38,7 @@ jobs:
 
       - name: Format check shared package
         working-directory: ./packages/shared
-        run: npm run format -- --check
+        run: npm run format:check
 
       - name: Lint frontend
         working-directory: ./apps/web
@@ -50,7 +50,7 @@ jobs:
 
       - name: Format check frontend
         working-directory: ./apps/web
-        run: npm run format -- --check
+        run: npm run format:check
 
       - name: Setup Python
         uses: actions/setup-python@v5

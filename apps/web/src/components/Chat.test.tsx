@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import Chat from './Chat';
 
 vi.mock('../services/chat', async () => {
-  const actual = await vi.importActual<any>('../services/chat');
+  const actual = await vi.importActual<Record<string, unknown>>('../services/chat');
   return {
     ...actual,
     sendMessage: vi.fn(),
@@ -28,7 +28,7 @@ describe('Chat component', () => {
   });
 
   it('sends a message and displays response', async () => {
-    (sendMessage as any).mockResolvedValue({
+    (sendMessage as ReturnType<typeof vi.fn>).mockResolvedValue({
       id: '1',
       conversation_id: 'c1',
       message: {
@@ -53,8 +53,8 @@ describe('Chat component', () => {
   });
 
   it('shows loading state while sending', async () => {
-    let resolve: any;
-    (sendMessage as any).mockImplementation(
+    let resolve: ((value: unknown) => void) | undefined;
+    (sendMessage as ReturnType<typeof vi.fn>).mockImplementation(
       () =>
         new Promise(r => {
           resolve = r;
@@ -65,7 +65,7 @@ describe('Chat component', () => {
     fireEvent.change(input, { target: { value: 'Hi' } });
     fireEvent.click(screen.getByText('Send'));
     expect(screen.getByText('Thinking...')).toBeInTheDocument();
-    resolve({
+    resolve!({
       id: '1',
       conversation_id: 'c1',
       message: {
@@ -80,7 +80,7 @@ describe('Chat component', () => {
   });
 
   it('renders citations as clickable links', async () => {
-    (sendMessage as any).mockResolvedValue({
+    (sendMessage as ReturnType<typeof vi.fn>).mockResolvedValue({
       id: '1',
       conversation_id: 'c1',
       message: {
@@ -125,10 +125,10 @@ describe('Chat component', () => {
   });
 
   it('uploads valid file and sends with content', async () => {
-    (uploadFiles as any).mockResolvedValue([
+    (uploadFiles as ReturnType<typeof vi.fn>).mockResolvedValue([
       { filename: 'doc.txt', file_size: 4, content: 'hello' },
     ]);
-    (sendMessage as any).mockResolvedValue({
+    (sendMessage as ReturnType<typeof vi.fn>).mockResolvedValue({
       id: '1',
       conversation_id: 'c1',
       message: {

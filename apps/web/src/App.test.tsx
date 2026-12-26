@@ -1,16 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import App from './App';
-import { resetAuthState } from './contexts/AuthContext';
+import { resetAuthState } from './contexts/authService';
 
 // Mock fetch for API calls
-(globalThis as any).fetch = vi.fn();
+(globalThis as { fetch?: typeof fetch }).fetch = vi.fn() as typeof fetch;
 
 describe('App', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Reset window access token mock
-    delete (globalThis as any).__access_token__;
+    delete (globalThis as { __access_token__?: string | null }).__access_token__;
   });
 
   afterEach(() => {
@@ -49,7 +49,9 @@ describe('App', () => {
 
   it('shows loading state when fetching user', async () => {
     // Mock initial auth check loading
-    ((globalThis as any).fetch as any).mockImplementationOnce(
+    (
+      (globalThis as { fetch?: typeof fetch }).fetch as ReturnType<typeof vi.fn>
+    ).mockImplementationOnce(
       () =>
         new Promise(() => {
           /* never resolves - simulates loading */
@@ -61,7 +63,7 @@ describe('App', () => {
   });
 
   it('displays error message on authentication failure', async () => {
-    ((globalThis as any).fetch as any).mockResolvedValue({
+    ((globalThis as { fetch?: typeof fetch }).fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
       status: 401,
     });

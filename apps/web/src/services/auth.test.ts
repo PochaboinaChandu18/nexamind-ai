@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getAccessToken, setAccessToken, clearAccessToken, hasAccessToken } from './auth';
 
 // Mock fetch globally
-(globalThis as any).fetch = vi.fn();
+(globalThis as { fetch?: typeof fetch }).fetch = vi.fn() as typeof fetch;
 
 describe('Auth Service - Token Storage Security', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Reset window access token mock
-    delete (globalThis as any).__access_token__;
+    delete (globalThis as { __access_token__?: string | null }).__access_token__;
   });
 
   it('stores access token in window property, not localStorage', () => {
@@ -24,7 +24,7 @@ describe('Auth Service - Token Storage Security', () => {
   });
 
   it('returns null when no access token is set', () => {
-    delete (globalThis as any).__access_token__;
+    delete (globalThis as { __access_token__?: string | null }).__access_token__;
 
     expect(getAccessToken()).toBeNull();
   });

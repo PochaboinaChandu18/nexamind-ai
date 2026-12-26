@@ -67,7 +67,7 @@ export function Chat({ mode = 'general' }: ChatProps) {
         uploaded
       );
 
-      const citations = (res.message.extra_data as any)?.citations as Citation[] | undefined;
+      const citations = (res.message.extra_data as { citations?: Citation[] } | null)?.citations;
       setMessages(prev => [
         ...prev,
         { role: 'assistant', content: res.message.content, citations: citations || [] },

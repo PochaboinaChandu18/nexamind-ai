@@ -1,5 +1,5 @@
 /**
- * Authentication Context for NexaMind AI
+ * Authentication service helpers for NexaMind AI
  *
  * Security Architecture:
  * - Access tokens are stored in React context (memory only)
@@ -7,12 +7,10 @@
  * - All requests use credentials: "include" for cookie support
  */
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-
 const API_BASE_URL = 'http://localhost:8000/api/v1';
 
 /** User profile type */
-interface User {
+export interface User {
   id: string;
   email: string;
   name?: string | null;
@@ -20,17 +18,7 @@ interface User {
   updated_at?: string;
 }
 
-/** Auth context value */
-interface AuthContextValue {
-  user: User | null;
-  isLoading: boolean;
-  error: string | null;
-  login: (email: string, password: string) => Promise<boolean>;
-  logout: () => Promise<void>;
-  isAuthenticated: boolean;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
+type AccessTokenWindow = Window & { __access_token__?: string | null };
 
 /** Single-flight refresh to prevent concurrent refresh requests */
 let refreshPromise: Promise<boolean> | null = null;
@@ -44,22 +32,22 @@ export const resetAuthState = (): void => {
  * Get current access token from memory
  * Access tokens are NEVER stored in browser storage
  */
-const getAccessToken = (): string | null => {
-  return (window as any).__access_token__ || null;
+export const getAccessToken = (): string | null => {
+  return (window as AccessTokenWindow).__access_token__ || null;
 };
 
 /**
  * Store access token in memory only
  */
-const setAccessToken = (token: string): void => {
-  (window as any).__access_token__ = token;
+export const setAccessToken = (token: string): void => {
+  (window as AccessTokenWindow).__access_token__ = token;
 };
 
 /**
  * Clear access token from memory
  */
-const clearAccessToken = (): void => {
-  delete (window as any).__access_token__;
+export const clearAccessToken = (): void => {
+  delete (window as AccessTokenWindow).__access_token__;
 };
 
 /**
@@ -81,8 +69,8 @@ export const refreshAccessToken = async (): Promise<boolean> => {
         return false;
       }
 
-      const data = await response.json();
-      setAccessToken(data.access_token);
+      const data = (await response.json()) as { access_token?: string };
+      setAccessToken(data.access_token ?? '');
       return true;
     } catch (error) {
       console.error('Token refresh failed:', error);
@@ -112,8 +100,8 @@ export const loginRequest = async (email: string, password: string): Promise<boo
     return false;
   }
 
-  const data = await response.json();
-  setAccessToken(data.access_token);
+  const data = (await response.json()) as { access_token?: string };
+  setAccessToken(data.access_token ?? '');
   return true;
 };
 
@@ -149,82 +137,5 @@ export const getProfile = async (): Promise<User | null> => {
     return null;
   }
 
-  return response.json();
-};
-
-/**
- * Authentication Provider
- */
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      setIsLoading(true);
-
-      // Try to refresh/validate token
-      const refreshed = await refreshAccessToken();
-
-      if (refreshed) {
-        const profile = await getProfile();
-        setUser(profile);
-      } else {
-        setError('Session expired. Please log in to continue.');
-      }
-
-      setIsLoading(false);
-    };
-
-    checkAuth();
-  }, []);
-
-  const login = useCallback(async (email: string, password: string): Promise<boolean> => {
-    setError(null);
-    setIsLoading(true);
-
-    const success = await loginRequest(email, password);
-
-    if (success) {
-      const profile = await getProfile();
-      setUser(profile);
-    } else {
-      setError('Invalid credentials');
-    }
-
-    setIsLoading(false);
-    return success;
-  }, []);
-
-  const logout = useCallback(async (): Promise<void> => {
-    await logoutRequest();
-    setUser(null);
-  }, []);
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isLoading,
-        error,
-        login,
-        logout,
-        isAuthenticated: !!user,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
-};
-
-/**
- * Hook to use authentication context
- */
-export const useAuthContext = (): AuthContextValue => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuthContext must be used within an AuthProvider');
-  }
-  return context;
+  return (await response.json()) as User;
 };
