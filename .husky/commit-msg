@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Validate conventional commit message format
+commit_msg=$(cat "$1")
+conventional_regex='^(feat|fix|docs|style|refactor|perf|test|chore|build|ci|revert)(\(.+\))?: .{1,500}'
+
+if ! echo "$commit_msg" | grep -qE "$conventional_regex"; then
+  echo "ERROR: Commit message does not follow conventional commit format."
+  echo "Format: <type>(<scope>): <description>"
+  echo "Types: feat, fix, docs, style, refactor, perf, test, chore, build, ci, revert"
+  echo "Example: feat(auth): add JWT refresh token rotation"
+  exit 1
+fi
+
+echo "Commit message format validated!"
