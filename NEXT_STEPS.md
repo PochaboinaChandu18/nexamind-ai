@@ -108,7 +108,7 @@
 
 ## Known Limitations
 
-- ESLint cannot run without installing @typescript-eslint packages
+- ESLint runs with @typescript-eslint ^8.0.0 installed
 - Alembic migrations require database schema definition
 - CI/CD secrets (Neondb, JWT keys) not configured
 - Database tests: 6/6 passing (athrow() await fix verified)

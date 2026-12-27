@@ -99,7 +99,7 @@ newly created replacement token. This requires re-authentication.
 
 ### Known Issues (Pre-existing, Not Fixed)
 
-- ESLint 9 flat config cannot complete due to missing @typescript-eslint packages
+- ESLint 9 flat config runs with @typescript-eslint ^8.0.0 installed
 - Alembic migrations not yet initialized (pending schema definition)
 - CI/CD secrets not configured (Neondb, JWT keys)
 
