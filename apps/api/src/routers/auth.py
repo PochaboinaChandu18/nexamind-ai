@@ -250,8 +250,8 @@ async def refresh_token(
     token_record.revoked_at = datetime.now(UTC)
 
     # 2. Get user info
-    result = await db.execute(select(User).where(User.id == token_record.user_id))
-    user = result.scalar_one_or_none()
+    user_result = await db.execute(select(User).where(User.id == token_record.user_id))
+    user = user_result.scalar_one_or_none()
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

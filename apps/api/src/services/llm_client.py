@@ -8,6 +8,7 @@ import logging
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
+from typing import Any
 
 import httpx
 from pydantic import BaseModel
@@ -63,7 +64,7 @@ class LLMClient:
 
     def __init__(
         self,
-        api_key: str = settings.GROQ_API_KEY,
+        api_key: str | None = settings.GROQ_API_KEY,
         model: str = settings.GROQ_MODEL,
         base_url: str = settings.GROQ_BASE_URL,
         timeout: float = 60.0,
@@ -72,7 +73,7 @@ class LLMClient:
         if not api_key:
             raise ValueError("LLM API key is required (GROQ_API_KEY)")
 
-        self.api_key = api_key
+        self.api_key: str = api_key
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
@@ -113,9 +114,9 @@ class LLMClient:
         messages: list[ChatMessageCreate],
         system_prompt: str | None = None,
         mode: AssistantMode = AssistantMode.general,
-    ) -> list[dict]:
+    ) -> list[dict[str, Any]]:
         """Format messages for the LLM API."""
-        formatted = []
+        formatted: list[dict[str, Any]] = []
 
         # Add system message if provided or build from mode
         if system_prompt:
@@ -136,21 +137,10 @@ class LLMClient:
         # Add conversation messages
         for msg in messages:
             content = msg.content
-            if msg.extra_data:
-                formatted.append(
-                    {
-                        "role": msg.role.value,
-                        "content": content,
-                        "metadata": msg.extra_data,
-                    }
-                )
-            else:
-                formatted.append(
-                    {
-                        "role": msg.role.value,
-                        "content": content,
-                    }
-                )
+            entry: dict[str, Any] = {"role": msg.role.value, "content": content}
+            if msg.extra_data is not None:
+                entry["metadata"] = msg.extra_data
+            formatted.append(entry)
 
         return formatted
 
@@ -191,12 +181,19 @@ class LLMClient:
         response.raise_for_status()
         data = response.json()
 
+        raw_choices = data.get("choices", [])
+        choices: list[ChatCompletionChoice] = []
+        if isinstance(raw_choices, list):
+            choices = [ChatCompletionChoice(**c) if isinstance(c, dict) else c for c in raw_choices]
+        raw_usage = data.get("usage", {})
+        usage_dict: dict[str, Any] = raw_usage if isinstance(raw_usage, dict) else {}
+
         return ChatCompletionResponse(
             id=data.get("id", f"chatcmpl-{uuid.uuid4()}"),
             created=data.get("created", int(datetime.now().timestamp())),
             model=data.get("model", self.model),
-            choices=data.get("choices", []),
-            usage=data.get("usage", {}),
+            choices=choices,
+            usage=usage_dict,
         )
 
     async def stream_chat(
@@ -246,14 +243,17 @@ class LLMClient:
                         if "choices" in data and len(data["choices"]) > 0:
                             delta = data["choices"][0].get("delta", {})
                             if "content" in delta:
-                                yield delta["content"]
+                                content = delta["content"]
+                                if isinstance(content, str):
+                                    yield content
                     except json.JSONDecodeError:
                         continue
 
     def _extract_content(self, response: ChatCompletionResponse) -> str:
         """Extract the assistant's response content from the completion."""
         if response.choices:
-            return response.choices[0].message.get("content", "")
+            content = response.choices[0].message.get("content")
+            return content if isinstance(content, str) else ""
         return ""
 
     def _extract_usage(self, response: ChatCompletionResponse) -> ChatUsage:

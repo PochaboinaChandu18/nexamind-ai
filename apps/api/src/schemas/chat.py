@@ -3,6 +3,8 @@ Chat schemas for AI conversation requests and responses.
 Supports multiple assistant modes (General, Research, Study, Coding, Document).
 """
 
+from __future__ import annotations
+
 import enum
 import uuid
 from datetime import datetime
@@ -45,6 +47,8 @@ class ChatMessageBase(BaseModel):
 class ChatMessageCreate(ChatMessageBase):
     """Schema for creating a new chat message."""
 
+    pass
+
 
 class ChatMessageResponse(BaseModel):
     """Schema for returning a chat message."""
@@ -83,8 +87,17 @@ class ConversationResponse(ConversationBase):
     created_at: datetime
     updated_at: datetime
     message_count: int = Field(0, description="Number of messages in conversation")
+    extra_data: dict | None = Field(None, description="Optional metadata including citations")
 
     model_config = {"from_attributes": True}
+
+
+class UploadedFile(BaseModel):
+    """Schema for an uploaded file in a chat request."""
+
+    filename: str = Field(..., min_length=1, max_length=255)
+    file_size: int = Field(..., gt=0, le=10_000_000)
+    content: str | None = Field(None, description="Base64 encoded file content")
 
 
 class ChatRequest(BaseModel):
@@ -98,6 +111,9 @@ class ChatRequest(BaseModel):
     system_prompt: str | None = Field(None, max_length=10000)
     messages: list[ChatMessageCreate] = Field(
         ..., min_length=1, max_length=100, description="List of messages in request"
+    )
+    uploaded_files: list[UploadedFile] = Field(
+        default_factory=list, description="List of uploaded files for document processing"
     )
 
     @field_validator("title")

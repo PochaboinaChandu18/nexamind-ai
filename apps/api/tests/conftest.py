@@ -13,6 +13,7 @@ os.environ["JWT_PRIVATE_KEY"] = (
     "-----BEGIN RSA PRIVATE KEY-----\ntest\n-----END RSA PRIVATE KEY-----"
 )
 os.environ["JWT_PUBLIC_KEY"] = "-----BEGIN PUBLIC KEY-----\ntest\n-----END PUBLIC KEY-----"
+os.environ["TEST_MODE"] = "true"
 
 
 import pytest

@@ -87,9 +87,13 @@ class Settings(BaseSettings):
         """Get CORS origins as a list, parsing from stored string."""
         raw = self.CORS_ORIGINS_STR
         try:
-            return json.loads(raw)
-        except json.JSONDecodeError:
-            return [origin.strip() for origin in raw.split(",")]
+            parsed = json.loads(raw)
+            if isinstance(parsed, list) and all(isinstance(item, str) for item in parsed):
+                return parsed
+            # If JSON parsed but not a list of strings, treat as comma-separated
+        except (json.JSONDecodeError, TypeError):
+            pass
+        return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
 # settings is instantiated on-demand via imports or explicit creation - but we also create a module-level instance for convenience

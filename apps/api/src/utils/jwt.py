@@ -7,6 +7,7 @@ and opaque refresh token generation with SHA-256 hashing.
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from jose import jwt
 from jose.exceptions import JWTError
@@ -22,7 +23,10 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
     else:
         expire = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire, "type": "access"})
-    encoded_jwt = jwt.encode(to_encode, settings.JWT_PRIVATE_KEY, algorithm=settings.JWT_ALGORITHM)
+    encoded_jwt: Any = jwt.encode(
+        to_encode, settings.JWT_PRIVATE_KEY, algorithm=settings.JWT_ALGORITHM
+    )
+    assert isinstance(encoded_jwt, str), "jwt.encode must return a string"
     return encoded_jwt
 
 
@@ -37,7 +41,10 @@ def create_refresh_token(data: dict, expires_delta: timedelta | None = None) -> 
     else:
         expire = datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     to_encode.update({"exp": expire, "type": "refresh"})
-    encoded_jwt = jwt.encode(to_encode, settings.JWT_PRIVATE_KEY, algorithm=settings.JWT_ALGORITHM)
+    encoded_jwt: Any = jwt.encode(
+        to_encode, settings.JWT_PRIVATE_KEY, algorithm=settings.JWT_ALGORITHM
+    )
+    assert isinstance(encoded_jwt, str), "jwt.encode must return a string"
     return encoded_jwt
 
 
@@ -47,7 +54,11 @@ def verify_token(token: str, token_type: str = "access") -> dict | None:
     Returns None if token is invalid, expired, or wrong type.
     """
     try:
-        payload = jwt.decode(token, settings.JWT_PUBLIC_KEY, algorithms=[settings.JWT_ALGORITHM])
+        payload: Any = jwt.decode(
+            token, settings.JWT_PUBLIC_KEY, algorithms=[settings.JWT_ALGORITHM]
+        )
+        if not isinstance(payload, dict):
+            return None
         if payload.get("type") != token_type:
             return None
         return payload
@@ -61,12 +72,14 @@ def decode_token(token: str) -> dict | None:
     Returns None if token is invalid.
     """
     try:
-        payload = jwt.decode(
+        payload: Any = jwt.decode(
             token,
             settings.JWT_PUBLIC_KEY,
             algorithms=[settings.JWT_ALGORITHM],
             options={"verify_exp": False},
         )
+        if not isinstance(payload, dict):
+            return None
         return payload
     except JWTError:
         return None

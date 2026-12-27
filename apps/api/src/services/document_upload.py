@@ -302,6 +302,7 @@ class DocumentUploadValidator:
         # Compute file hash if content provided
         if content is not None:
             file_hash = self.compute_file_hash(content)
+            assert mime_type is not None
             result.set_success(
                 file_hash=file_hash,
                 file_size=file_size,
@@ -316,6 +317,7 @@ class DocumentUploadValidator:
                     result.content_preview = preview
 
         else:
+            assert mime_type is not None
             result.set_success(
                 file_hash="",
                 file_size=file_size,

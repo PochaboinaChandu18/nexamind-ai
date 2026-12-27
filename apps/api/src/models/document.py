@@ -2,9 +2,12 @@
 Document and DocumentChunk models for NexaMind AI API.
 """
 
+from __future__ import annotations  # Required for forward references to User, DocumentChunk
+
 import enum
 import uuid
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy import Enum as SQLEnum
@@ -12,6 +15,9 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
+
+if TYPE_CHECKING:
+    from .user import User
 
 
 class DocumentType(enum.StrEnum):
@@ -69,8 +75,8 @@ class Document(Base):
     )
 
     # Relationships
-    user: Mapped["User"] = relationship(back_populates="documents", lazy="selectin")  # noqa: F821
-    chunks: Mapped[list["DocumentChunk"]] = relationship(
+    user: Mapped[User] = relationship(back_populates="documents", lazy="selectin")
+    chunks: Mapped[list[DocumentChunk]] = relationship(
         back_populates="document",
         cascade="all, delete-orphan",
         lazy="selectin",
@@ -108,7 +114,7 @@ class DocumentChunk(Base):
     )
 
     # Relationships
-    document: Mapped["Document"] = relationship(back_populates="chunks", lazy="selectin")
+    document: Mapped[Document] = relationship(back_populates="chunks", lazy="selectin")
 
     __table_args__ = (
         UniqueConstraint("document_id", "chunk_index", name="uq_document_chunks_doc_index"),

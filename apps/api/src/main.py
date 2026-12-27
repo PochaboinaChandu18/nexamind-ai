@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request, Response, status
@@ -12,7 +13,21 @@ from .config import settings
 from .database import get_db
 from .routers import auth_router, chat_router, documents_router
 
-limiter = Limiter(key_func=get_remote_address)
+
+def _rate_limit_handler(request: Request, exc: Exception) -> Response:
+    """Handler for rate limit exceeded errors - matches Starlette's ExceptionHandler protocol."""
+    if isinstance(exc, RateLimitExceeded):
+        return _rate_limit_exceeded_handler(request, exc)
+    raise exc
+
+
+# Disable rate limiting in test environments (TEST_MODE env variable set by pytest)
+TEST_MODE = os.environ.get("TEST_MODE") == "true"
+
+if TEST_MODE:
+    limiter = Limiter(key_func=get_remote_address, enabled=False)
+else:
+    limiter = Limiter(key_func=get_remote_address)
 
 
 @asynccontextmanager
@@ -35,7 +50,7 @@ def create_app() -> FastAPI:
 
     # Rate limiting
     app.state.limiter = limiter
-    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
 
     # CORS with explicit origin and credentials for cookie-based auth
     # Credentials mode required for HttpOnly refresh token cookies

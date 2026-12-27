@@ -1,15 +1,20 @@
-"""
-User model for NexaMind AI API.
-"""
+"""User model for NexaMind AI API."""
+
+from __future__ import annotations  # Required for forward references to Conversation, Document
 
 import uuid
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, String
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
+
+if TYPE_CHECKING:
+    from .conversation import Conversation
+    from .document import Document
 
 
 class User(Base):
@@ -36,10 +41,10 @@ class User(Base):
     )
 
     # Relationships
-    conversations: Mapped[list["Conversation"]] = relationship(  # noqa: F821
+    conversations: Mapped[list[Conversation]] = relationship(
         back_populates="user", cascade="all, delete-orphan", lazy="selectin"
     )
-    documents: Mapped[list["Document"]] = relationship(  # noqa: F821
+    documents: Mapped[list[Document]] = relationship(
         back_populates="user", cascade="all, delete-orphan", lazy="selectin"
     )
 

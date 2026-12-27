@@ -2,9 +2,12 @@
 Conversation and Message models for NexaMind AI API.
 """
 
+from __future__ import annotations  # Required for forward references to User, Message
+
 import enum
 import uuid
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy import Enum as SQLEnum
@@ -12,6 +15,9 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
+
+if TYPE_CHECKING:
+    from .user import User
 
 
 class MessageRole(enum.StrEnum):
@@ -53,8 +59,8 @@ class Conversation(Base):
     )
 
     # Relationships
-    user: Mapped["User"] = relationship(back_populates="conversations", lazy="selectin")  # noqa: F821
-    messages: Mapped[list["Message"]] = relationship(
+    user: Mapped[User] = relationship(back_populates="conversations", lazy="selectin")
+    messages: Mapped[list[Message]] = relationship(
         back_populates="conversation",
         cascade="all, delete-orphan",
         lazy="selectin",
@@ -88,6 +94,6 @@ class Message(Base):
     )
 
     # Relationships
-    conversation: Mapped["Conversation"] = relationship(back_populates="messages", lazy="selectin")
+    conversation: Mapped[Conversation] = relationship(back_populates="messages", lazy="selectin")
 
     __table_args__ = (Index("ix_messages_conversation_created", "conversation_id", "created_at"),)

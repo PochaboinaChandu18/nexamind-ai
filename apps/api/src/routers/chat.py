@@ -270,6 +270,7 @@ async def get_messages(
 
     formatted_messages = []
     for m in messages[:limit]:
+        assert isinstance(m, Message)
         # Get citations for this message from extra_data
         msg_extra = m.extra_data or {}
         msg_citations = msg_extra.get("citations", [])
@@ -356,19 +357,19 @@ async def chat(
     # Build message list: existing + new
     formatted_messages = list(body.messages)
     if conversation_id:
-        result = await db.execute(
+        existing_messages_result = await db.execute(
             select(Message)
             .where(Message.conversation_id == conversation_id)
             .order_by(Message.created_at.asc())
         )
-        existing_messages = result.scalars().all()
-        for msg in existing_messages:
+        existing_messages = existing_messages_result.scalars().all()
+        for existing_msg in existing_messages:
             formatted_messages.insert(
                 0,
                 ChatMessageCreate(
-                    role=ChatRoleSchema(msg.role.value),
-                    content=msg.content,
-                    extra_data=msg.extra_data,
+                    role=ChatRoleSchema(existing_msg.role.value),
+                    content=existing_msg.content,
+                    extra_data=existing_msg.extra_data,
                 ),
             )
 
@@ -402,13 +403,13 @@ async def chat(
             search_client = get_web_search_client()
             # Search using the first user message as query
             first_user_msg = next(
-                (m for m in formatted_messages if m.role == ChatRoleSchema.user), None
+                (msg for msg in formatted_messages if msg.role == ChatRoleSchema.user), None
             )
             if first_user_msg:
                 query = first_user_msg.content
-                results = search_client.search(query, max_results=3)
-                for result in results:
-                    citation = create_citation_from_search_result(result, f"search_{result.url}")
+                search_results = search_client.search(query, max_results=3)
+                for sr in search_results:
+                    citation = create_citation_from_search_result(sr, f"search_{sr.url}")
                     citation_metadata.append(citation)
         except (WebSearchError, NoResultsError):
             logger.warning("Web search failed during chat request")
@@ -418,25 +419,33 @@ async def chat(
         validator = DocumentUploadValidator()
         validated_files: list[dict] = []
         for upload in body.uploaded_files:
-            result = validator.validate_upload(
-                filename=upload["filename"],
-                file_size=upload["file_size"],
-                content=upload.get("content"),
+            import base64
+
+            upload_content = None
+            if upload.content is not None:
+                try:
+                    upload_content = base64.b64decode(upload.content, validate=True)
+                except Exception:
+                    upload_content = None
+            validation_result = validator.validate_upload(
+                filename=upload.filename,
+                file_size=upload.file_size,
+                content=upload_content,
             )
-            if result.valid:
+            if validation_result.valid:
                 validated_files.append(
                     {
-                        "filename": result.suggested_filename,
-                        "file_size": result.file_size,
-                        "mime_type": result.mime_type,
-                        "content_hash": result.file_hash,
-                        "content_preview": result.content_preview,
-                        "extracted_text": result.extracted_text,
+                        "filename": validation_result.suggested_filename,
+                        "file_size": validation_result.file_size,
+                        "mime_type": validation_result.mime_type,
+                        "content_hash": validation_result.file_hash,
+                        "content_preview": validation_result.content_preview,
+                        "extracted_text": validation_result.extracted_text,
                     }
                 )
             else:
                 # Include validation errors in response
-                logger.warning(f"Document upload validation failed: {result.errors}")
+                logger.warning(f"Document upload validation failed: {validation_result.errors}")
 
         # Add document references to extra_data for LLM context
         if validated_files:
@@ -516,7 +525,7 @@ async def chat(
         role=ChatRoleSchema(assistant_msg.role.value),
         content=assistant_msg.content,
         extra_data={
-            **assistant_msg.extra_data,
+            **(assistant_msg.extra_data or {}),
             "citations": [c.to_dict() for c in citation_metadata] if citation_metadata else None,
         },
         created_at=assistant_msg.created_at,

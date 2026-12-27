@@ -12,7 +12,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any
+from typing import Any, cast
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +99,7 @@ class WebSearchClient:
             time.sleep(sleep_time)
         self._last_request_time = time.time()
 
-    def _ddg_request(self, query: str, max_retries: int = None) -> dict[str, Any]:
+    def _ddg_request(self, query: str, max_retries: int | None = None) -> dict[str, Any]:
         """
         Make a request to DuckDuckGo instant answer API.
 
@@ -138,7 +138,7 @@ class WebSearchClient:
                 logger.debug(f"DDG search request: {query[:80]}")
                 response = urllib.request.urlopen(request, timeout=self.timeout)
                 data = response.read().decode("utf-8")
-                result = json.loads(data)
+                result: dict[str, Any] = cast(dict[str, Any], json.loads(data))
                 return result
 
             except urllib.error.HTTPError as e:

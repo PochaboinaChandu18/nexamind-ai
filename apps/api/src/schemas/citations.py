@@ -134,6 +134,15 @@ class CitationSummary:
         if url and url not in self.urls:
             self.urls.append(url)
 
+    def to_dict(self) -> dict[str, Any]:
+        """Convert to dictionary for JSON serialization."""
+        return {
+            "total_citations": self.total_citations,
+            "verified_citations": self.verified_citations,
+            "source_types": self.source_types,
+            "urls": self.urls,
+        }
+
 
 # Convenience functions
 
