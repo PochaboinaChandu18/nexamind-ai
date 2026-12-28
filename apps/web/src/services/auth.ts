@@ -4,7 +4,7 @@
  * Refresh token is stored in HttpOnly cookie (server-controlled, JS-inaccessible)
  */
 
-const API_BASE_URL = 'http://localhost:8000/api/v1';
+import { API_BASE_URL } from '../config/api';
 
 type AccessTokenWindow = Window & { __access_token__?: string | null };
 

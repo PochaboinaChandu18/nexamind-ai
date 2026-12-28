@@ -10,19 +10,34 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from src.main import create_app
-from src.routers.auth import get_current_user
+from src.services.r2_storage import R2UploadResult
+
+# Module-level imports deferred to fixtures for DB isolation
 
 
 @pytest.fixture
 def authenticated_client_with_user(mock_user):
     """Client with authenticated user - mocks get_current_user dependency."""
+    from src.main import create_app
+    from src.routers import auth as auth_router
+    from src.routers import documents as documents_router
+
     app = create_app()
 
     async def override_get_current_user():
         return mock_user
 
-    app.dependency_overrides[get_current_user] = override_get_current_user
+    async def override_get_db():
+        db = MagicMock()
+        db.add = MagicMock()
+        db.commit = AsyncMock()
+        db.refresh = AsyncMock()
+        yield db
+
+    # Override via the router modules' own references so the keys match the
+    # callables the routes were registered with, even after re-imports.
+    app.dependency_overrides[auth_router.get_current_user] = override_get_current_user
+    app.dependency_overrides[documents_router.get_db] = override_get_db
     client = TestClient(app)
     yield client, mock_user.id
     app.dependency_overrides.clear()
@@ -168,3 +183,70 @@ class TestOrganize:
         assert resp.status_code == 200
         data = resp.json()
         assert data["organized"] == sorted(["buy milk", "walk dog", "read book"])
+
+
+class TestUpload:
+    def test_upload_txt_success(self, authenticated_client_with_user):
+        client, test_user_id = authenticated_client_with_user
+        fake_result = R2UploadResult(
+            storage_key=f"{test_user_id}/fake-uuid/notes.txt",
+            storage_provider="r2",
+            bucket="nexamind-documents",
+        )
+        with patch(
+            "src.routers.documents.R2StorageClient.upload",
+            return_value=fake_result,
+        ):
+            resp = client.post(
+                "/api/v1/documents/upload",
+                files={"file": ("notes.txt", b"Hello, World!", "text/plain")},
+                headers={"Origin": "http://localhost:5173"},
+            )
+        assert resp.status_code == 201
+        data = resp.json()
+        assert data["filename"] == "notes.txt"
+        assert data["type"] == "txt"
+        assert data["status"] == "ready"
+        assert data["storage_key"] == fake_result.storage_key
+
+    def test_upload_r2_not_configured(self, authenticated_client_with_user):
+        client, test_user_id = authenticated_client_with_user
+        empty_result = R2UploadResult(
+            storage_key="",
+            storage_provider="local",
+            error="R2 not configured; storing reference only",
+        )
+        with patch(
+            "src.routers.documents.R2StorageClient.upload",
+            return_value=empty_result,
+        ):
+            resp = client.post(
+                "/api/v1/documents/upload",
+                files={"file": ("notes.txt", b"Hello, World!", "text/plain")},
+                headers={"Origin": "http://localhost:5173"},
+            )
+        assert resp.status_code == 500
+        assert resp.json()["detail"] == "Storage upload failed"
+
+    def test_upload_invalid_extension(self, authenticated_client_with_user):
+        client, test_user_id = authenticated_client_with_user
+        resp = client.post(
+            "/api/v1/documents/upload",
+            files={"file": ("malware.exe", b"bad", "application/octet-stream")},
+            headers={"Origin": "http://localhost:5173"},
+        )
+        assert resp.status_code == 400
+
+    def test_upload_unauthenticated(self):
+        from fastapi.testclient import TestClient
+
+        from src.main import create_app
+
+        app = create_app()
+        client = TestClient(app)
+        resp = client.post(
+            "/api/v1/documents/upload",
+            files={"file": ("notes.txt", b"Hello", "text/plain")},
+            headers={"Origin": "http://localhost:5173"},
+        )
+        assert resp.status_code == 401

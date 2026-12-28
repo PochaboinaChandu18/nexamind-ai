@@ -3,19 +3,22 @@ Document Q&A and productivity tools router.
 """
 
 import logging
+import os
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
-from ..models.document import Document
+from ..models.document import Document, DocumentStatus, DocumentType
 from ..models.user import User
 from ..routers.auth import get_current_user, validate_auth_origin
 from ..schemas.chat import AssistantMode, ChatMessageCreate
 from ..schemas.chat import ChatRole as ChatRoleSchema
 from ..services.document_processing import Chunk, chunk_text, extract_text, retrieve_chunks
+from ..services.document_upload import DocumentUploadValidator
 from ..services.llm_client import LLMClient
+from ..services.r2_storage import R2StorageClient
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 logger = logging.getLogger(__name__)
@@ -23,6 +26,56 @@ logger = logging.getLogger(__name__)
 
 def _ownership_filter(stmt, user_id):
     return stmt.where(Document.user_id == user_id)
+
+
+@router.post("/upload", status_code=status.HTTP_201_CREATED)
+async def upload_document(
+    current_user: Annotated[User, Depends(get_current_user)],
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    _origin: str = Depends(validate_auth_origin),
+):
+    content = await file.read()
+    filename = file.filename or "unknown"
+    size = len(content)
+    validator = DocumentUploadValidator()
+    result = validator.validate_upload(filename, size, content)
+    if not result.valid:
+        raise HTTPException(status_code=400, detail=[e.to_dict() for e in result.errors])
+
+    ext = os.path.splitext(filename)[1].lower()
+    doc_type_map = {".pdf": DocumentType.pdf, ".docx": DocumentType.docx, ".txt": DocumentType.txt}
+    doc_type = doc_type_map.get(ext, DocumentType.txt)
+
+    storage = R2StorageClient()
+    upload_result = storage.upload(
+        content, result.suggested_filename or filename, str(current_user.id)
+    )
+    if upload_result.error or not upload_result.storage_key:
+        raise HTTPException(status_code=500, detail="Storage upload failed")
+
+    doc = Document(
+        user_id=current_user.id,
+        filename=result.suggested_filename or filename,
+        type=doc_type,
+        size=size,
+        mime_type=result.mime_type or "application/octet-stream",
+        status=DocumentStatus.ready,
+        storage_key=upload_result.storage_key,
+        storage_provider=upload_result.storage_provider,
+    )
+    db.add(doc)
+    await db.commit()
+    await db.refresh(doc)
+    return {
+        "id": str(doc.id),
+        "filename": doc.filename,
+        "type": doc.type.value,
+        "size": doc.size,
+        "status": doc.status.value,
+        "storage_key": doc.storage_key,
+        "storage_provider": doc.storage_provider,
+    }
 
 
 @router.post("/extract", status_code=status.HTTP_200_OK)

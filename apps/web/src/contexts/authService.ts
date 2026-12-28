@@ -7,7 +7,7 @@
  * - All requests use credentials: "include" for cookie support
  */
 
-const API_BASE_URL = 'http://localhost:8000/api/v1';
+import { API_BASE_URL } from '../config/api';
 
 /** User profile type */
 export interface User {

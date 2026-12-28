@@ -2,6 +2,7 @@ import { useAuthContext } from './contexts/authContext';
 import { AuthProvider } from './contexts/AuthProvider';
 import { Chat } from './components/Chat';
 import { Documents } from './components/Documents';
+import { API_BASE_URL } from './config/api';
 
 function AppContent() {
   const { user, isLoading, error, logout } = useAuthContext();
@@ -32,7 +33,7 @@ function AppContent() {
       {!user && !isLoading && (
         <div>
           <p>
-            Ready for authentication. Backend API: <code>http://localhost:8000/api/v1</code>
+            Ready for authentication. Backend API: <code>{API_BASE_URL}</code>
           </p>
           <p style={{ fontSize: '0.9em', color: '#666' }}>
             Access tokens stored in memory only. Refresh tokens in HttpOnly cookies.
