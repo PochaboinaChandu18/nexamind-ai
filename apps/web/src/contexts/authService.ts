@@ -106,6 +106,32 @@ export const loginRequest = async (email: string, password: string): Promise<boo
 };
 
 /**
+ * Register - creates account, sets HttpOnly cookie, access token goes to memory
+ */
+export const registerRequest = async (
+  email: string,
+  password: string,
+  name?: string
+): Promise<boolean> => {
+  const response = await fetch(`${API_BASE_URL}/auth/register`, {
+    method: 'POST',
+    credentials: 'include', // Required for HttpOnly cookie
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email, password, name }),
+  });
+
+  if (!response.ok) {
+    return false;
+  }
+
+  const data = (await response.json()) as { access_token?: string };
+  setAccessToken(data.access_token ?? '');
+  return true;
+};
+
+/**
  * Logout - clears refresh token cookie
  */
 export const logoutRequest = async (): Promise<void> => {

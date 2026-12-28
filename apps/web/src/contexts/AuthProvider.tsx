@@ -3,6 +3,7 @@ import { AuthContext } from './authContext';
 import {
   refreshAccessToken,
   loginRequest,
+  registerRequest,
   logoutRequest,
   getProfile,
   type User,
@@ -49,6 +50,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return success;
   }, []);
 
+  const register = useCallback(
+    async (email: string, password: string, name?: string): Promise<boolean> => {
+      setError(null);
+      setIsLoading(true);
+
+      const success = await registerRequest(email, password, name);
+
+      if (success) {
+        const profile = await getProfile();
+        setUser(profile);
+      } else {
+        setError('Registration failed');
+      }
+
+      setIsLoading(false);
+      return success;
+    },
+    []
+  );
+
   const logout = useCallback(async (): Promise<void> => {
     await logoutRequest();
     setUser(null);
@@ -61,6 +82,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         error,
         login,
+        register,
         logout,
         isAuthenticated: !!user,
       }}
