@@ -2,6 +2,7 @@
 Unit tests for API health check endpoint and database connectivity status.
 """
 
+import logging
 from unittest.mock import AsyncMock
 
 import pytest
@@ -53,3 +54,20 @@ def test_health_check_database_unhealthy(client):
         assert "version" in data
     finally:
         app.dependency_overrides.clear()
+
+
+def test_health_check_logs_exception_on_failure(client, caplog):
+    """Verify that the diagnostic logger.exception call is emitted on DB failure."""
+    mock_db = AsyncMock()
+    mock_db.execute.side_effect = RuntimeError("boom")
+
+    app = client.app
+    app.dependency_overrides[get_db] = lambda: mock_db
+
+    with caplog.at_level(logging.ERROR, logger="src.main"):
+        try:
+            client.get("/health")
+        finally:
+            app.dependency_overrides.clear()
+
+    assert any("Database health check failed" in record.message for record in caplog.records)

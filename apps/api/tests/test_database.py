@@ -8,41 +8,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 
-class AsyncContextManagerFixture:
-    """A proper async context manager that returns a configured session."""
-
-    def __init__(self, session: AsyncMock, should_rollback_on_error: bool = False):
-        self._session = session
-        self._should_rollback_on_error = should_rollback_on_error
-        self._closed = False
-
-    async def __aenter__(self) -> AsyncMock:
-        return self._session
-
-    async def __aexit__(self, exc_type, exc_val, exc_tb) -> bool:
-        self._closed = True
-        await self._session.close()
-        if exc_type is not None:
-            return False
-        return False
-
-
-class MockSessionFactory:
-    """A callable that returns an async context manager."""
-
-    def __init__(self, session: AsyncMock, should_rollback_on_error: bool = False):
-        self._session = session
-        self._should_rollback_on_error = should_rollback_on_error
-
-    def __call__(self) -> AsyncContextManagerFixture:
-        return AsyncContextManagerFixture(self._session, self._should_rollback_on_error)
-
-
 class TestDatabaseEngine:
     """Test database engine creation and configuration."""
 
     def test_engine_created_with_correct_settings(self, monkeypatch):
         """Test that create_async_engine is called with correct parameters."""
+        # Mock the config settings
         monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/testdb")
         monkeypatch.setenv("JWT_PRIVATE_KEY", "test")
         monkeypatch.setenv("JWT_PUBLIC_KEY", "test")
@@ -51,16 +22,19 @@ class TestDatabaseEngine:
             mock_engine = MagicMock()
             mock_create_engine.return_value = mock_engine
 
+            # Import database module (triggers engine creation)
             import src.database as database_module
 
+            # Verify create_async_engine was called with expected parameters
             mock_create_engine.assert_called_once()
             call_kwargs = mock_create_engine.call_args.kwargs
 
             assert call_kwargs["pool_size"] == 5
             assert call_kwargs["max_overflow"] == 10
             assert call_kwargs["pool_pre_ping"] is True
-            assert call_kwargs["echo"] is False
+            assert call_kwargs["echo"] is False  # DEBUG defaults to False
 
+            # Verify engine is assigned
             assert database_module.engine is mock_engine
 
     def test_async_session_local_created(self, monkeypatch):
@@ -114,69 +88,81 @@ class TestGetDB:
 
     @pytest.mark.asyncio
     async def test_get_db_yields_session(self, monkeypatch):
-        """Test that get_db yields a session without auto-commit."""
+        """Test that get_db yields a session and commits on success."""
         monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/testdb")
         monkeypatch.setenv("JWT_PRIVATE_KEY", "test")
         monkeypatch.setenv("JWT_PUBLIC_KEY", "test")
 
-        mock_session = AsyncMock()
-        mock_session.commit = AsyncMock()
-        mock_session.rollback = AsyncMock()
-        mock_session.close = AsyncMock()
-
-        mock_factory = MockSessionFactory(mock_session)
-
         with (
             patch("sqlalchemy.ext.asyncio.create_async_engine"),
-            patch("sqlalchemy.ext.asyncio.async_sessionmaker", return_value=mock_factory),
+            patch("sqlalchemy.ext.asyncio.async_sessionmaker") as mock_sessionmaker,
         ):
+            # Create mock async context manager for session
+            mock_session = AsyncMock()
+            mock_session.commit = AsyncMock()
+            mock_session.rollback = AsyncMock()
+            mock_session.close = AsyncMock()
+
+            # Mock async_sessionmaker to return a factory that yields our mock session
+            mock_factory = MagicMock()
+            mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+
+            # __aexit__ is called with (self, exc_type, exc_val, exc_tb) by the context manager
+            async def mock_aexit(self, exc_type, exc_val, exc_tb):
+                await mock_session.close()
+
+            mock_factory.return_value.__aexit__ = mock_aexit
+            mock_sessionmaker.return_value = mock_factory
+
             import src.database as database_module
 
+            # Call get_db and consume the generator (simulating async context manager usage)
             gen = database_module.get_db()
-            try:
-                session = await gen.__anext__()
-                assert session is mock_session
-            finally:
-                await gen.aclose()
+            session = await gen.__anext__()
+            assert session is mock_session
+
+            # Close the generator (this calls __aexit__ on the async session)
+            await gen.aclose()
 
             mock_session.commit.assert_not_called()
-            mock_session.rollback.assert_not_called()
             mock_session.close.assert_called_once()
+            mock_session.rollback.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_get_db_rollbacks_on_error(self, monkeypatch):
-        """Test that get_db rolls back on exception within the yielded scope."""
+        """Test that get_db rolls back on exception."""
         monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/testdb")
         monkeypatch.setenv("JWT_PRIVATE_KEY", "test")
         monkeypatch.setenv("JWT_PUBLIC_KEY", "test")
 
-        mock_session = AsyncMock()
-        mock_session.commit = AsyncMock()
-        mock_session.rollback = AsyncMock()
-        mock_session.close = AsyncMock()
-
-        mock_factory = MockSessionFactory(mock_session)
-
         with (
             patch("sqlalchemy.ext.asyncio.create_async_engine"),
-            patch("sqlalchemy.ext.asyncio.async_sessionmaker", return_value=mock_factory),
+            patch("sqlalchemy.ext.asyncio.async_sessionmaker") as mock_sessionmaker,
         ):
+            mock_session = AsyncMock()
+            mock_session.commit = AsyncMock()
+            mock_session.rollback = AsyncMock()
+            mock_session.close = AsyncMock()
+
+            mock_factory = MagicMock()
+            mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+
+            # __aexit__ is called with (self, exc_type, exc_val, exc_tb) by the context manager
+            async def mock_aexit(self, exc_type, exc_val, exc_tb):
+                await mock_session.close()
+
+            mock_factory.return_value.__aexit__ = mock_aexit
+            mock_sessionmaker.return_value = mock_factory
+
             import src.database as database_module
 
+            # Call get_db and inject an exception via athrow (properly triggers except block)
             gen = database_module.get_db()
+            session = await gen.__anext__()
+            assert session is mock_session
 
-            # Get the first yielded session
-            await gen.__anext__()
-
-            # Throw an exception into the generator at the yield point
-            # In Python 3.12, athrow() with single arg throws the exception directly into the generator
-            # The generator catches it in its except block, rolls back, and re-raises
-            # The re-raised exception propagates through the async context manager's __aexit__
-            with pytest.raises(ValueError, match="test error"):
-                await gen.athrow(ValueError("test error"))
-
-            # Close the generator (which triggers __aexit__)
-            await gen.aclose()
+            with pytest.raises(ValueError, match="Test error"):
+                await gen.athrow(ValueError("Test error"))
 
             mock_session.rollback.assert_called_once()
             mock_session.close.assert_called_once()
@@ -200,9 +186,48 @@ class TestEngineShutdown:
 
             import src.database as database_module
 
+            # Manually call dispose (simulating lifespan shutdown)
             await database_module.engine.dispose()
 
             mock_engine.dispose.assert_called_once()
+
+
+class TestBuildEngineArgs:
+    """Unit tests for _build_engine_args DSN sanitization (no DB connection)."""
+
+    def test_sslmode_and_channel_binding_stripped_and_mapped(self):
+        from src.database import _build_engine_args
+
+        url = "postgresql+asyncpg://user:pass@host:5432/db?sslmode=require&channel_binding=require"
+        cleaned, connect_args = _build_engine_args(url)
+        assert "sslmode" not in cleaned
+        assert "channel_binding" not in cleaned
+        assert connect_args == {"ssl": "require"}
+
+    def test_missing_sslmode_produces_empty_connect_args(self):
+        from src.database import _build_engine_args
+
+        url = "postgresql+asyncpg://user:pass@host:5432/db"
+        cleaned, connect_args = _build_engine_args(url)
+        assert cleaned == url
+        assert connect_args == {}
+
+    def test_verify_full_maps_correctly(self):
+        from src.database import _build_engine_args
+
+        url = "postgresql+asyncpg://user:pass@host:5432/db?sslmode=verify-full"
+        cleaned, connect_args = _build_engine_args(url)
+        assert "sslmode" not in cleaned
+        assert connect_args == {"ssl": "verify-full"}
+
+    def test_unknown_sslmode_raises_value_error(self):
+        import pytest
+
+        from src.database import _build_engine_args
+
+        url = "postgresql+asyncpg://user:pass@host:5432/db?sslmode=bogus"
+        with pytest.raises(ValueError, match="Unsupported sslmode"):
+            _build_engine_args(url)
 
 
 if __name__ == "__main__":

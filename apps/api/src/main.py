@@ -1,3 +1,4 @@
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -12,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .config import settings
 from .database import get_db
 from .routers import auth_router, chat_router, documents_router
+
+logger = logging.getLogger(__name__)
 
 
 def _rate_limit_handler(request: Request, exc: Exception) -> Response:
@@ -77,6 +80,7 @@ def create_app() -> FastAPI:
         try:
             await db.execute(text("SELECT 1"))
         except Exception:
+            logger.exception("Database health check failed")
             db_status = "unhealthy"
 
         overall = "healthy" if db_status == "healthy" else "unhealthy"

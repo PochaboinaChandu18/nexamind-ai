@@ -16,14 +16,17 @@ sys.path.append(str(Path(__file__).resolve().parents[1] / "src"))
 
 # Import application settings and models
 from src.config import settings
-from src.database import engine
+from src.database import _build_engine_args, engine
 from src.models import Base
 
 # this is the Alembic Config object
 config = context.config
 
+# Strip libpq-only params (sslmode, channel_binding) for asyncpg compatibility
+_clean_url, _ = _build_engine_args(str(settings.DATABASE_URL))
+
 # Set the sqlalchemy.url from our settings
-config.set_main_option("sqlalchemy.url", str(settings.DATABASE_URL))
+config.set_main_option("sqlalchemy.url", _clean_url)
 
 # Interpret the config file for Python logging.
 if config.config_file_name is not None:
