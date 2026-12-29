@@ -62,16 +62,31 @@ describe('App', () => {
     expect(screen.getByText('Loading authentication...')).toBeInTheDocument();
   });
 
-  it('displays error message on authentication failure', async () => {
+  it('treats missing refresh cookie 401 as unauthenticated state', async () => {
     ((globalThis as { fetch?: typeof fetch }).fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
       status: 401,
     });
 
     render(<App />);
-    // After initial check fails, should show the unauthenticated state
+    // Missing refresh cookie is normal unauthenticated state — no error shown
     await waitFor(() => {
-      expect(screen.getByText(/Error:/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Login/i })).toBeInTheDocument();
+    });
+  });
+
+  it('shows login form after loading finishes for unauthenticated user', async () => {
+    ((globalThis as { fetch?: typeof fetch }).fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 401,
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.queryByText('Loading authentication...')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Login/i })).toBeInTheDocument();
     });
   });
 });

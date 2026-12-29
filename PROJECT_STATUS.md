@@ -140,6 +140,7 @@ to localStorage/sessionStorage/cookies.
 
 - **2026-12-29**: Added `logger.exception("Database health check failed")` to the `/health` handler in `apps/api/src/main.py` (3 lines: logging import, logger init, exception log). No SSL/connect_args change yet; public response unchanged. Backup: `apps/api/src/main.py.backup.pre-diagnostic`. Root cause still under investigation: Neon DSN carries libpq params (`sslmode`, `channel_binding`) that asyncpg does not parse; engine has no `connect_args`.
 - **2026-12-29 (SSL fix prep)**: Added `_build_engine_args()` to `apps/api/src/database.py` which strips `sslmode`/`channel_binding` from the DSN and translates `sslmode` into asyncpg's `ssl` connect_arg. Updated `alembic/env.py` to use the cleaned URL. Backup: `apps/api/src/database.py.backup.pre-ssl-fix`. Verified: ruff format/check pass, py_compile OK, 25 tests pass. No production connection made.
+- **2026-12-29 (Frontend auth fix)**: Fixed `AuthProvider.tsx` to treat missing refresh cookie (expected 401) as unauthenticated state. Removed `setError('Session expired...')` on refresh failure, added `clearAccessToken()` and `setUser(null)` in both failure and catch paths. Loading always finishes via `finally { setIsLoading(false) }`. Updated `App.test.tsx` with 2 new focused tests (missing-cookie 401 → login form renders; loading finishes for unauthenticated user). All 7 App tests pass. TypeScript compiles clean. HttpOnly cookie security preserved.
 
 ## Next Steps
 

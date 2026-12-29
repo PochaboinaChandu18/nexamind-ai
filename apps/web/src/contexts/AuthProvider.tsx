@@ -6,6 +6,7 @@ import {
   registerRequest,
   logoutRequest,
   getProfile,
+  clearAccessToken,
   type User,
 } from './authService';
 
@@ -17,17 +18,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const checkAuth = async () => {
       setIsLoading(true);
+      setError(null);
 
-      const refreshed = await refreshAccessToken();
+      try {
+        const refreshed = await refreshAccessToken();
 
-      if (refreshed) {
-        const profile = await getProfile();
-        setUser(profile);
-      } else {
-        setError('Session expired. Please log in to continue.');
+        if (refreshed) {
+          const profile = await getProfile();
+          setUser(profile);
+        } else {
+          // A missing/invalid refresh cookie (expected 401) is a normal
+          // unauthenticated session, not a fatal error.
+          clearAccessToken();
+          setUser(null);
+        }
+      } catch {
+        setUser(null);
+      } finally {
+        setIsLoading(false);
       }
-
-      setIsLoading(false);
     };
 
     checkAuth();
