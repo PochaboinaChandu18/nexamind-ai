@@ -1,6 +1,6 @@
 import json
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -62,9 +62,12 @@ class Settings(BaseSettings):
     RATE_LIMIT_REQUESTS_PER_MINUTE: int = 30
     RATE_LIMIT_REQUESTS_PER_DAY: int = 1000
 
-    # CORS - stored as comma-separated string, parsed via property
+    # CORS - stored as comma-separated string, parsed via property.
+    # Accept both CORS_ORIGINS_STR (canonical) and CORS_ORIGINS (documented
+    # in .env.example and used by existing deployments) so either env var works.
     CORS_ORIGINS_STR: str = Field(
         default="http://localhost:5173",
+        validation_alias=AliasChoices("CORS_ORIGINS_STR", "CORS_ORIGINS"),
         description="Allowed CORS origins (comma-separated or JSON list)",
     )
 
