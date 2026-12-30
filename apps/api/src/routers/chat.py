@@ -540,6 +540,21 @@ async def chat(
     )
 
 
+@router.get("/search")
+async def web_search(q: str):
+    """Perform a web search and return results."""
+    if not q or not q.strip():
+        raise HTTPException(status_code=400, detail="Search query must not be empty")
+    try:
+        search_client = get_web_search_client()
+        results = search_client.search(q.strip(), max_results=5)
+        return [{"title": r.title, "url": r.url, "snippet": r.content} for r in results]
+    except NoResultsError as e:
+        return {"results": [], "message": str(e)}
+    except WebSearchError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from None
+
+
 @router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_conversation(
     conversation_id: uuid.UUID,

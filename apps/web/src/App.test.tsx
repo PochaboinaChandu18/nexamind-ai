@@ -18,32 +18,41 @@ describe('App', () => {
     resetAuthState();
   });
 
-  it('renders the application title', () => {
-    render(<App />);
-    expect(screen.getByText('NexaMind AI')).toBeInTheDocument();
-  });
+  it('renders the workspace title when authenticated', async () => {
+    ((globalThis as { fetch?: typeof fetch }).fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ user: { email: 'test@example.com' }, accessToken: 'test-token' }),
+    });
 
-  it('renders the phase indicator', () => {
-    render(<App />);
-    expect(
-      screen.getByText('Phase 5 — Chat, Web Search, Citations & Document Upload')
-    ).toBeInTheDocument();
-  });
-
-  it('renders the API base URL', async () => {
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText(/http:\/\/localhost:8000\/api\/v1/)).toBeInTheDocument();
+      expect(screen.getByText('NexaMind AI Workspace')).toBeInTheDocument();
     });
   });
 
-  it('displays auth security info when no user', async () => {
+  it('shows login form for unauthenticated users', async () => {
+    ((globalThis as { fetch?: typeof fetch }).fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 401,
+    });
+
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText(/Access tokens stored in memory only/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Login/i })).toBeInTheDocument();
     });
+  });
+
+  it('shows register link for unauthenticated users', async () => {
+    ((globalThis as { fetch?: typeof fetch }).fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 401,
+    });
+
+    render(<App />);
     await waitFor(() => {
-      expect(screen.getByText(/Refresh tokens in HttpOnly cookies/)).toBeInTheDocument();
+      expect(screen.getByText(/No account?/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Register/i })).toBeInTheDocument();
     });
   });
 

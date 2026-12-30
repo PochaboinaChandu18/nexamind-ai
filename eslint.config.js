@@ -9,12 +9,15 @@ export default [
   {
     ignores: [
       'dist/',
+      'apps/*/dist/',
       'node_modules/',
       'coverage/',
       '.venv/',
       'htmlfiles/',
       '.eslintrc.cjs',
       'vite.config.ts',
+      '*.backup*',
+      '**/.*backup*',
     ],
   },
   js.configs.recommended,

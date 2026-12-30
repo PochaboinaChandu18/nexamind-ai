@@ -27,8 +27,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const profile = await getProfile();
           setUser(profile);
         } else {
-          // A missing/invalid refresh cookie (expected 401) is a normal
-          // unauthenticated session, not a fatal error.
           clearAccessToken();
           setUser(null);
         }

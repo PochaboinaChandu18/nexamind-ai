@@ -64,12 +64,19 @@ class LLMClient:
 
     def __init__(
         self,
-        api_key: str | None = settings.GROQ_API_KEY,
-        model: str = settings.GROQ_MODEL,
-        base_url: str = settings.GROQ_BASE_URL,
+        api_key: str | None = None,
+        model: str | None = None,
+        base_url: str | None = None,
         timeout: float = 60.0,
         max_retries: int = 3,
     ):
+        if api_key is None:
+            api_key = settings.GROQ_API_KEY
+        if model is None:
+            model = settings.GROQ_MODEL
+        if base_url is None:
+            base_url = settings.GROQ_BASE_URL
+
         if not api_key:
             raise ValueError("LLM API key is required (GROQ_API_KEY)")
 
@@ -82,7 +89,7 @@ class LLMClient:
             base_url=self.base_url,
             timeout=httpx.Timeout(timeout),
             headers={
-                "Authorization": f"Bearer {api_key}",
+                "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
                 "Accept": "application/json",
             },
