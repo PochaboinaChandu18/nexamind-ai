@@ -48,14 +48,15 @@ export async function summarizeText(text: string): Promise<{ summary: string }> 
 
 export async function extractActionItems(
   text: string
-): Promise<{ action_items_raw?: string; action_items?: string[] }> {
+): Promise<{ action_items_raw: string; action_items: string[] }> {
   const res = await authRequest('/documents/action-items', {
     method: 'POST',
     headers: { Origin: 'http://localhost:5173' },
     body: JSON.stringify({ text }),
   });
   if (!res.ok) throw new Error(`Action items failed: ${res.status}`);
-  return res.json();
+  const data = res.json();
+  return data;
 }
 
 export async function organizeTasks(items: string[]): Promise<{ organized: string[] }> {

@@ -9,18 +9,29 @@ The backend is built on FastAPI (Python 3.12+) and the frontend on React 18 + Ty
 ## Table of Contents
 
 1. [Project Overview](#project-overview)
-2. [Features](#features)
-3. [Technology Stack](#technology-stack)
-4. [Architecture](#architecture)
-5. [Repository Structure](#repository-structure)
-6. [Local Setup](#local-setup)
-7. [Environment Variables](#environment-variables)
-8. [Running Tests](#running-tests)
-9. [CI/CD Workflow](#cicd-workflow)
-10. [Deployment (Planned)](#deployment-planned)
-11. [Current Limitations](#current-limitations)
-12. [Future Scope](#future-scope)
-13. [License](#license)
+2. [Live Demos](#live-demos)
+3. [Features](#features)
+4. [Technology Stack](#technology-stack)
+5. [Architecture](#architecture)
+6. [Repository Structure](#repository-structure)
+7. [Local Setup](#local-setup)
+8. [Environment Variables](#environment-variables)
+9. [Running Tests](#running-tests)
+10. [CI/CD Workflow](#cicd-workflow)
+11. [Deployment](#deployment)
+12. [Current Limitations](#current-limitations)
+13. [Future Scope](#future-scope)
+14. [License](#license)
+
+---
+
+## Live Demos
+
+| Component          | URL                                               |
+| ------------------ | ------------------------------------------------- |
+| **Frontend**       | https://nexamind-ai.pages.dev                     |
+| **Backend Health** | https://nexamind-ai-ecru.onrender.com/health      |
+| **GitHub**         | https://github.com/PochaboinaChandu18/nexamind-ai |
 
 ---
 
@@ -28,7 +39,7 @@ The backend is built on FastAPI (Python 3.12+) and the frontend on React 18 + Ty
 
 NexaMind AI is designed as a self-hosted, full-stack AI assistant. The backend exposes a REST API (FastAPI) with JWT-based authentication, conversation persistence, document processing, and optional web search. The frontend is a single-page React application that consumes the API and provides a chat UI with multiple assistant modes.
 
-**Project status:** Active development. Core backend features are implemented and tested. Frontend integration for document upload, web search, and citations is in progress. Deployment is planned but not yet live.
+**Project status:** Active development. Core backend features are implemented and tested. Frontend integration for document upload, web search, and citations is in progress. The frontend is deployed and live at https://nexamind-ai.pages.dev. Backend health endpoint available at https://nexamind-ai-ecru.onrender.com/health.
 
 ---
 
@@ -339,18 +350,18 @@ Backend tests require a PostgreSQL database for full integration but run with SQ
 
 ---
 
-## Deployment (Planned)
+## Deployment
 
-Free-tier deployment is planned but **not yet deployed**. The intended architecture:
+Free-tier deployment is live:
 
-| Component         | Service                      | Status  |
-| ----------------- | ---------------------------- | ------- |
-| Frontend (static) | Cloudflare Pages             | Planned |
-| Backend (API)     | Render                       | Planned |
-| Database          | Neon (PostgreSQL + pgvector) | Planned |
-| File Storage      | Cloudflare R2                | Planned |
+| Component         | Service                      | Status     |
+| ----------------- | ---------------------------- | ---------- |
+| Frontend (static) | Cloudflare Pages             | Live       |
+| Backend (API)     | Render                       | Live       |
+| Database          | Neon (PostgreSQL + pgvector) | Configured |
+| File Storage      | Cloudflare R2                | Configured |
 
-No deployment is currently live. Environment configuration templates exist in `.env.example` files for all components.
+The frontend is deployed at https://nexamind-ai.pages.dev and the backend health endpoint is at https://nexamind-ai-ecru.onrender.com/health. Environment configuration templates exist in `.env.example` files for all components.
 
 ---
 
@@ -361,7 +372,6 @@ No deployment is currently live. Environment configuration templates exist in `.
 - **Alembic migrations** are not yet initialized; database schema must be defined first.
 - **CI/CD secrets** (Neon DB, JWT keys, Groq API key, R2 credentials) are not configured in GitHub Actions.
 - **Frontend integration** for document upload, web search, and citations is present in `apps/web/src/services/` but end-to-end flows should be verified against a running backend.
-- **No deployment is live.** All deployment targets are planned.
 
 ---
 

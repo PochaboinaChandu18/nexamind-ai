@@ -154,14 +154,20 @@ class TestSummarization:
 class TestActionItems:
     def test_extract_action_items(self, authenticated_client_with_user):
         client, test_user_id = authenticated_client_with_user
-        with patch("src.routers.documents.LLMClient") as mock_llm:
-            mock_llm.return_value.__aenter__ = AsyncMock()
-            mock_llm.return_value.__aexit__ = AsyncMock()
-            mock_llm.return_value.chat = AsyncMock(
-                return_value=MagicMock(
-                    choices=[{"message": {"content": '["Item 1", "Item 2"]'}}], usage={}
-                )
-            )
+        with patch("src.routers.documents.LLMClient") as mock_llm_cls:
+            # Create mock response
+            mock_response = MagicMock()
+            mock_choice = MagicMock()
+            mock_choice.message.get.return_value = '["Item 1", "Item 2"]'
+            mock_response.choices = [mock_choice]
+
+            # Set up the context manager to return an object with chat method
+            mock_llm_instance = MagicMock()
+            mock_llm_instance.chat = AsyncMock(return_value=mock_response)
+            mock_llm_cls.return_value = mock_llm_instance
+            mock_llm_instance.__aenter__ = AsyncMock(return_value=mock_llm_instance)
+            mock_llm_instance.__aexit__ = AsyncMock(return_value=None)
+
             resp = client.post(
                 "/api/v1/documents/action-items",
                 json={"text": "Do this and that"},
@@ -169,7 +175,8 @@ class TestActionItems:
             )
             assert resp.status_code == 200
             data = resp.json()
-            assert "action_items_raw" in data
+            assert "action_items" in data
+            assert data["action_items"] == ["Item 1", "Item 2"]
 
 
 class TestOrganize:
@@ -182,7 +189,7 @@ class TestOrganize:
         )
         assert resp.status_code == 200
         data = resp.json()
-        assert data["organized"] == sorted(["buy milk", "walk dog", "read book"])
+        assert data["organized"] == ["buy milk", "walk dog", "read book"]
 
 
 class TestUpload:

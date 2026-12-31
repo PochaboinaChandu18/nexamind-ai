@@ -3,6 +3,7 @@ import { AuthProvider } from './contexts/AuthProvider';
 import { useAuthContext } from './contexts/authContext';
 import { Chat } from './components/Chat';
 import { Documents } from './components/Documents';
+import { History } from './components/History';
 import { API_BASE_URL } from './config/api';
 import './styles/theme.css';
 
@@ -266,7 +267,7 @@ function WebSearchPage() {
     setErr(null);
     setResults(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/search?q=${encodeURIComponent(q)}`, {
+      const res = await fetch(`${API_BASE_URL}/chat/search?q=${encodeURIComponent(q)}`, {
         credentials: 'include',
       });
       if (!res.ok) throw new Error(`Search failed: ${res.status}`);
@@ -317,14 +318,6 @@ function WebSearchPage() {
             )}
           </div>
         ))}
-    </Page>
-  );
-}
-
-function ChatHistoryPage() {
-  return (
-    <Page title="Chat History" subtitle="Your previous conversations.">
-      <div className="empty">Chat history will appear here once conversations are persisted.</div>
     </Page>
   );
 }
@@ -416,7 +409,11 @@ function AppContent() {
           </Page>
         );
       case 'history':
-        return <ChatHistoryPage />;
+        return (
+          <Page title="Chat History" subtitle="Your previous conversations.">
+            <History />
+          </Page>
+        );
       case 'settings':
         return <SettingsPage />;
       default:

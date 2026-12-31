@@ -2,6 +2,7 @@
 Document Q&A and productivity tools router.
 """
 
+import json
 import logging
 import os
 from typing import Annotated
@@ -180,19 +181,32 @@ async def action_items(
     text = body.get("text", "")
     if not text.strip():
         return {"action_items": []}
+
     try:
         async with LLMClient() as llm:
             msgs = [
                 ChatMessageCreate(
+                    role=ChatRoleSchema.system,
+                    content="You extract action items from text. Return ONLY a valid JSON array of strings, one action item per string. Do not include any other text, explanations, or formatting outside the JSON array. Each action item should be a clear, actionable task.",
+                ),
+                ChatMessageCreate(
                     role=ChatRoleSchema.user,
-                    content=f"Extract action items as a JSON list of strings from:\n\n{text[:6000]}",
-                )
+                    content=f"Text:\n\n{text[:6000]}",
+                ),
             ]
             resp = await llm.chat(messages=msgs, mode=AssistantMode.general)
             raw = resp.choices[0].message.get("content", "") if resp.choices else "[]"
-    except Exception as e:
-        raw = f"LLM service error: {e}"
-    return {"action_items_raw": raw}
+        try:
+            items = json.loads(raw)
+            if isinstance(items, list):
+                action_items = [str(i) for i in items if i]
+            else:
+                action_items = []
+        except json.JSONDecodeError:
+            action_items = []
+    except Exception:
+        action_items = []
+    return {"action_items": action_items}
 
 
 @router.post("/organize", status_code=status.HTTP_200_OK)
@@ -202,4 +216,29 @@ async def organize_tasks(
     _origin: str = Depends(validate_auth_origin),
 ):
     items = body.get("items", [])
-    return {"organized": sorted(items) if isinstance(items, list) else items}
+    if not isinstance(items, list) or not items:
+        return {"organized": []}
+    keywords = {
+        "urgent": ["urgent", "asap", "immediately", "critical", "emergency"],
+        "today": ["today", "tonight", "by today", "by tonight"],
+        "this week": ["week", "weekend", "monday", "tuesday", "wednesday", "thursday", "friday"],
+        "later": ["later", "next", "soon", "upcoming", "next week"],
+    }
+    categorized = {cat: [] for cat in ["Urgent", "Today", "This Week", "Later", "Other"]}
+
+    def categorize(item: str) -> str:
+        item_lower = item.lower()
+        for cat, words in keywords.items():
+            if any(w in item_lower for w in words):
+                return cat
+        return "Other"
+
+    for item in items:
+        if isinstance(item, str) and item.strip():
+            category = categorize(item)
+            categorized[category].append(item.strip())
+    result = []
+    for cat in ["Urgent", "Today", "This Week", "Later", "Other"]:
+        if categorized[cat]:
+            result.extend(categorized[cat])
+    return {"organized": result}

@@ -24,6 +24,7 @@ export function Documents() {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [actionItemsRaw, setActionItemsRaw] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [actionItemsList, setActionItemsList] = useState<string[]>([]);
   const [taskItems, setTaskItems] = useState('');
   const [organized, setOrganized] = useState<string[] | null>(null);
   const [organizeLoading, setOrganizeLoading] = useState(false);
@@ -95,11 +96,11 @@ export function Documents() {
     setActionLoading(true);
     try {
       const res = await extractActionItems(text);
-      setActionItemsRaw(
-        res.action_items_raw || (res.action_items ? JSON.stringify(res.action_items) : '')
-      );
+      setActionItemsList(res.action_items || []);
+      setActionItemsRaw(res.action_items_raw || '');
     } catch (err) {
       setActionItemsRaw(err instanceof Error ? err.message : 'Action items failed');
+      setActionItemsList([]);
     } finally {
       setActionLoading(false);
     }
@@ -136,8 +137,10 @@ export function Documents() {
           {extracting ? 'Extracting...' : 'Extract'}
         </button>
       </div>
-      {extractError && <p style={{ color: 'red' }}>{extractError}</p>}
-      {chunks.length > 0 && <p style={{ color: '#555' }}>Extracted {chunks.length} chunks.</p>}
+      {extractError && <p style={{ color: 'var(--danger)' }}>{extractError}</p>}
+      {chunks.length > 0 && (
+        <p style={{ color: 'var(--text-muted)' }}>Extracted {chunks.length} chunks.</p>
+      )}
 
       {chunks.length > 0 && (
         <>
@@ -160,17 +163,24 @@ export function Documents() {
                 {qaLoading ? 'Asking...' : 'Ask'}
               </button>
             </div>
-            {qaError && <p style={{ color: 'red' }}>{qaError}</p>}
+            {qaError && <p style={{ color: 'var(--text-muted)' }}>{qaError}</p>}
             {qaAnswer && (
-              <div style={{ marginTop: 8, padding: 8, background: '#f5f5f5', borderRadius: 4 }}>
-                <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{qaAnswer}</p>
+              <div
+                style={{ marginTop: 8, padding: 8, background: 'var(--bg-card)', borderRadius: 4 }}
+              >
+                <p style={{ whiteSpace: 'pre-wrap', margin: 0, color: 'var(--text)' }}>
+                  {qaAnswer}
+                </p>
                 {qaRefs.length > 0 && (
                   <div style={{ marginTop: 8 }}>
                     <strong>References:</strong>
                     <ul style={{ margin: '4px 0', paddingLeft: 20 }}>
                       {qaRefs.map((r, i) => (
-                        <li key={i} style={{ fontSize: '0.85em', color: '#666' }}>
-                          {r.snippet}
+                        <li
+                          key={i}
+                          style={{ fontSize: '0.85em', color: 'var(--text-muted)', opacity: 0.9 }}
+                        >
+                          <span style={{ display: 'block', lineHeight: 1.4 }}>{r.snippet}</span>
                         </li>
                       ))}
                     </ul>
@@ -201,8 +211,27 @@ export function Documents() {
             >
               {actionLoading ? 'Extracting...' : 'Extract Action Items'}
             </button>
-            {actionItemsRaw && (
-              <pre style={{ marginTop: 8, whiteSpace: 'pre-wrap' }}>{actionItemsRaw}</pre>
+            {actionItemsList.length > 0 && (
+              <ul style={{ marginTop: 8, paddingLeft: 20 }}>
+                {actionItemsList.map((item, i) => (
+                  <li key={i} style={{ marginBottom: 4, color: 'var(--text)' }}>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {actionItemsRaw && !actionItemsList.length && (
+              <pre
+                style={{
+                  marginTop: 8,
+                  whiteSpace: 'pre-wrap',
+                  background: 'var(--bg-card)',
+                  padding: 8,
+                  borderRadius: 4,
+                }}
+              >
+                {actionItemsRaw}
+              </pre>
             )}
           </div>
         </>
@@ -215,21 +244,53 @@ export function Documents() {
           onChange={e => setTaskItems(e.target.value)}
           placeholder="One task per line..."
           rows={4}
-          style={{ width: '100%', padding: 8 }}
+          style={{
+            width: '100%',
+            padding: 8,
+            background: 'var(--bg-elev)',
+            color: 'var(--text)',
+            border: '1px solid var(--border)',
+            borderRadius: 8,
+          }}
         />
         <button
           onClick={handleOrganize}
           disabled={organizeLoading}
-          style={{ marginTop: 8, padding: '6px 12px' }}
+          style={{ marginTop: 8, padding: '6px 12px', cursor: 'pointer' }}
         >
           {organizeLoading ? 'Organizing...' : 'Organize'}
         </button>
-        {organized && (
-          <ul style={{ marginTop: 8 }}>
-            {organized.map((t, i) => (
-              <li key={i}>{t}</li>
-            ))}
-          </ul>
+        {organized && organized.length > 0 && (
+          <div style={{ marginTop: 12 }}>
+            {organized.map((task, idx) => {
+              const taskLower = task.toLowerCase();
+              let category = 'Other';
+              if (taskLower.includes('urgent') || taskLower.includes('asap')) category = 'Urgent';
+              else if (taskLower.includes('today')) category = 'Today';
+              else if (
+                taskLower.includes('week') ||
+                taskLower.includes('monday') ||
+                taskLower.includes('tuesday') ||
+                taskLower.includes('wednesday') ||
+                taskLower.includes('thursday') ||
+                taskLower.includes('friday')
+              )
+                category = 'This Week';
+              else if (taskLower.includes('later') || taskLower.includes('next'))
+                category = 'Later';
+              return (
+                <div
+                  key={idx}
+                  style={{ display: 'flex', alignItems: 'flex-start', marginBottom: 8 }}
+                >
+                  <span style={{ fontWeight: 'bold', minWidth: 80, opacity: 0.8 }}>
+                    {category}:
+                  </span>
+                  <span style={{ color: 'var(--text)' }}>{task}</span>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
     </div>
