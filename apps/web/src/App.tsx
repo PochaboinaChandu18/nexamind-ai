@@ -17,10 +17,6 @@ type Route =
   | 'knowledge'
   | 'search'
   | 'documents'
-  | 'docqa'
-  | 'summary'
-  | 'actions'
-  | 'tasks'
   | 'history'
   | 'settings';
 
@@ -33,10 +29,6 @@ const ROUTES: { id: Route; label: string; icon: string }[] = [
   { id: 'knowledge', label: 'Knowledge Base', icon: '🧠' },
   { id: 'search', label: 'Web Search', icon: '🌐' },
   { id: 'documents', label: 'Documents', icon: '📄' },
-  { id: 'docqa', label: 'Doc Q&A', icon: '❓' },
-  { id: 'summary', label: 'Summarization', icon: '📝' },
-  { id: 'actions', label: 'Action Items', icon: '✅' },
-  { id: 'tasks', label: 'Task Organization', icon: '📋' },
   { id: 'history', label: 'Chat History', icon: '🗂️' },
   { id: 'settings', label: 'Settings', icon: '⚙️' },
 ];
@@ -611,30 +603,6 @@ function AppContent() {
       case 'documents':
         return (
           <Page title="Documents" subtitle="Upload and process documents.">
-            <Documents />
-          </Page>
-        );
-      case 'docqa':
-        return (
-          <Page title="Document Q&A" subtitle="Ask questions about a document.">
-            <Documents />
-          </Page>
-        );
-      case 'summary':
-        return (
-          <Page title="Summarization" subtitle="Summarize document content.">
-            <Documents />
-          </Page>
-        );
-      case 'actions':
-        return (
-          <Page title="Action Items" subtitle="Extract action items.">
-            <Documents />
-          </Page>
-        );
-      case 'tasks':
-        return (
-          <Page title="Task Organization" subtitle="Organize tasks.">
             <Documents />
           </Page>
         );
