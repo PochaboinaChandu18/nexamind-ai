@@ -176,7 +176,21 @@ class TestActionItems:
             assert resp.status_code == 200
             data = resp.json()
             assert "action_items" in data
+            assert "action_items_raw" in data
             assert data["action_items"] == ["Item 1", "Item 2"]
+            assert data["action_items_raw"] == '["Item 1", "Item 2"]'
+
+    def test_extract_action_items_empty_text(self, authenticated_client_with_user):
+        client, test_user_id = authenticated_client_with_user
+        resp = client.post(
+            "/api/v1/documents/action-items",
+            json={"text": ""},
+            headers={"Origin": "http://localhost:5173"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["action_items"] == []
+        assert data["action_items_raw"] == ""
 
 
 class TestOrganize:

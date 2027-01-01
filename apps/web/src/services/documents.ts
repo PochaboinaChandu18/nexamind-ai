@@ -16,7 +16,6 @@ export async function extractDocument(
 }> {
   const res = await authRequest('/documents/extract', {
     method: 'POST',
-    headers: { Origin: 'http://localhost:5173' },
     body: JSON.stringify({ filename, content_base64: contentBase64 }),
   });
   if (!res.ok) throw new Error(`Extract failed: ${res.status}`);
@@ -29,7 +28,6 @@ export async function documentQA(
 ): Promise<{ answer: string; references: DocumentReference[] }> {
   const res = await authRequest('/documents/qa', {
     method: 'POST',
-    headers: { Origin: 'http://localhost:5173' },
     body: JSON.stringify({ question, chunks }),
   });
   if (!res.ok) throw new Error(`QA failed: ${res.status}`);
@@ -39,7 +37,6 @@ export async function documentQA(
 export async function summarizeText(text: string): Promise<{ summary: string }> {
   const res = await authRequest('/documents/summarize', {
     method: 'POST',
-    headers: { Origin: 'http://localhost:5173' },
     body: JSON.stringify({ text }),
   });
   if (!res.ok) throw new Error(`Summarize failed: ${res.status}`);
@@ -51,18 +48,15 @@ export async function extractActionItems(
 ): Promise<{ action_items_raw: string; action_items: string[] }> {
   const res = await authRequest('/documents/action-items', {
     method: 'POST',
-    headers: { Origin: 'http://localhost:5173' },
     body: JSON.stringify({ text }),
   });
   if (!res.ok) throw new Error(`Action items failed: ${res.status}`);
-  const data = res.json();
-  return data;
+  return res.json();
 }
 
 export async function organizeTasks(items: string[]): Promise<{ organized: string[] }> {
   const res = await authRequest('/documents/organize', {
     method: 'POST',
-    headers: { Origin: 'http://localhost:5173' },
     body: JSON.stringify({ items }),
   });
   if (!res.ok) throw new Error(`Organize failed: ${res.status}`);

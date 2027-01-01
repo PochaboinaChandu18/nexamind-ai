@@ -4,12 +4,17 @@ import { useAuthContext } from './contexts/authContext';
 import { Chat } from './components/Chat';
 import { Documents } from './components/Documents';
 import { History } from './components/History';
-import { API_BASE_URL } from './config/api';
+import { VoiceAssistant } from './components/VoiceAssistant';
+import { sendMessage } from './services/chat';
 import './styles/theme.css';
 
 type Route =
   | 'home'
   | 'chat'
+  | 'voice'
+  | 'code'
+  | 'webresearch'
+  | 'knowledge'
   | 'search'
   | 'documents'
   | 'docqa'
@@ -22,9 +27,13 @@ type Route =
 const ROUTES: { id: Route; label: string; icon: string }[] = [
   { id: 'home', label: 'Dashboard', icon: '🏠' },
   { id: 'chat', label: 'AI Chat', icon: '💬' },
-  { id: 'search', label: 'Web Search', icon: '🔍' },
+  { id: 'voice', label: 'Voice Assistant', icon: '🎙️' },
+  { id: 'code', label: 'Coding Assistant', icon: '💻' },
+  { id: 'webresearch', label: 'Web Research', icon: '🔍' },
+  { id: 'knowledge', label: 'Knowledge Base', icon: '🧠' },
+  { id: 'search', label: 'Web Search', icon: '🌐' },
   { id: 'documents', label: 'Documents', icon: '📄' },
-  { id: 'docqa', label: 'Document Q&A', icon: '❓' },
+  { id: 'docqa', label: 'Doc Q&A', icon: '❓' },
   { id: 'summary', label: 'Summarization', icon: '📝' },
   { id: 'actions', label: 'Action Items', icon: '✅' },
   { id: 'tasks', label: 'Task Organization', icon: '📋' },
@@ -267,12 +276,12 @@ function WebSearchPage() {
     setErr(null);
     setResults(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/chat/search?q=${encodeURIComponent(q)}`, {
-        credentials: 'include',
-      });
-      if (!res.ok) throw new Error(`Search failed: ${res.status}`);
-      const data = await res.json();
-      setResults(Array.isArray(data) ? data : data.results || []);
+      const { webSearch } = await import('./services/webSearch');
+      const data = await webSearch(q.trim());
+      setResults(data.results);
+      if (data.message && data.results.length === 0) {
+        setErr(data.message);
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Search failed');
     } finally {
@@ -299,7 +308,7 @@ function WebSearchPage() {
         </div>
       )}
       {err && <p style={{ color: 'var(--danger)' }}>{err}</p>}
-      {results && results.length === 0 && <div className="empty">No results.</div>}
+      {results && results.length === 0 && !err && <div className="empty">No results.</div>}
       {results &&
         results.map((r, i) => (
           <div className="card" key={i} style={{ marginBottom: 12 }}>
@@ -319,6 +328,203 @@ function WebSearchPage() {
           </div>
         ))}
     </Page>
+  );
+}
+
+function CodingAssistantPage() {
+  const [prompt, setPrompt] = useState('');
+  const [response, setResponse] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleGenerate = async () => {
+    if (!prompt.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await sendMessage([{ role: 'user', content: prompt }], 'coding');
+      setResponse(res.message.content);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to generate code');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button
+          className="btn secondary"
+          onClick={() => setPrompt('Write a Python function to calculate fibonacci')}
+        >
+          Fibonacci
+        </button>
+        <button
+          className="btn secondary"
+          onClick={() => setPrompt('Explain how this React hook works: useEffect')}
+        >
+          Explain Hook
+        </button>
+        <button
+          className="btn secondary"
+          onClick={() =>
+            setPrompt('Debug this JavaScript: console.log(x); function x() { return 5; }')
+          }
+        >
+          Debug JS
+        </button>
+        <button
+          className="btn secondary"
+          onClick={() =>
+            setPrompt(
+              'Refactor this TypeScript interface to use modern syntax: interface User { name: string; email: string; }'
+            )
+          }
+        >
+          Refactor
+        </button>
+        <button
+          className="btn secondary"
+          onClick={() => setPrompt('Write unit tests for this Python function')}
+        >
+          Test
+        </button>
+      </div>
+      <textarea
+        value={prompt}
+        onChange={e => setPrompt(e.target.value)}
+        placeholder="Enter coding prompt..."
+        style={{ width: '100%', height: 100, padding: 8, fontFamily: 'monospace' }}
+      />
+      <button className="btn primary" onClick={handleGenerate} disabled={loading}>
+        {loading ? 'Generating...' : 'Generate Code'}
+      </button>
+      {response && (
+        <div
+          style={{ background: 'var(--bg-card)', padding: 12, borderRadius: 6, overflow: 'auto' }}
+        >
+          <pre style={{ margin: 0, fontFamily: 'monospace', color: 'var(--text)' }}>{response}</pre>
+          <button
+            className="btn"
+            onClick={() => navigator.clipboard.writeText(response)}
+            style={{ marginTop: 8 }}
+          >
+            Copy
+          </button>
+        </div>
+      )}
+      {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
+    </div>
+  );
+}
+
+function WebResearchAssistantPage() {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Array<{
+    title: string;
+    snippet: string;
+    url?: string;
+  } | null> | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const runResearch = async () => {
+    if (!query.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await sendMessage([{ role: 'user', content: `Research: ${query}` }], 'research');
+      setResults([{ title: 'Research Result', snippet: res.message.content, url: undefined }]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Research failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <input
+        className="input"
+        type="text"
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        onKeyDown={e => e.key === 'Enter' && runResearch()}
+        placeholder="Enter research query..."
+      />
+      <button className="btn primary" onClick={runResearch} disabled={loading}>
+        {loading ? 'Researching...' : 'Research'}
+      </button>
+      {loading && (
+        <div className="empty">
+          <span className="spinner" />
+        </div>
+      )}
+      {results &&
+        results.map(
+          (r, i) =>
+            r && (
+              <div key={i} className="card">
+                <h3 style={{ margin: '0 0 8px' }}>{r.title}</h3>
+                <p className="muted" style={{ margin: '0 0 8px' }}>
+                  {r.snippet}
+                </p>
+                {r.url && (
+                  <a href={r.url} target="_blank" rel="noopener noreferrer">
+                    Source
+                  </a>
+                )}
+              </div>
+            )
+        )}
+      {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
+    </div>
+  );
+}
+
+function KnowledgeAssistantPage() {
+  const [query, setQuery] = useState('');
+  const [response, setResponse] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleAsk = async () => {
+    if (!query.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await sendMessage([{ role: 'user', content: query }], 'document');
+      setResponse(res.message.content);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Question failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <p className="muted">Upload documents to process, then ask questions about their content.</p>
+      <input
+        className="input"
+        type="text"
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        onKeyDown={e => e.key === 'Enter' && handleAsk()}
+        placeholder="Ask a question about your documents..."
+      />
+      <button className="btn primary" onClick={handleAsk} disabled={loading}>
+        {loading ? 'Thinking...' : 'Ask'}
+      </button>
+      {response && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Answer</h3>
+          <p style={{ margin: 0 }}>{response}</p>
+        </div>
+      )}
+      {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
+    </div>
   );
 }
 
@@ -374,6 +580,30 @@ function AppContent() {
         return (
           <Page title="AI Chat" subtitle="Multi-mode assistant.">
             <Chat mode="general" />
+          </Page>
+        );
+      case 'voice':
+        return (
+          <Page title="Voice Assistant" subtitle="Speak with AI using your voice.">
+            <VoiceAssistant />
+          </Page>
+        );
+      case 'code':
+        return (
+          <Page title="Coding Assistant" subtitle="Generate, explain, debug, and refactor code.">
+            <CodingAssistantPage />
+          </Page>
+        );
+      case 'webresearch':
+        return (
+          <Page title="Web Research" subtitle="Research topics with current web sources.">
+            <WebResearchAssistantPage />
+          </Page>
+        );
+      case 'knowledge':
+        return (
+          <Page title="Knowledge Base" subtitle="Upload documents and ask questions about them.">
+            <KnowledgeAssistantPage />
           </Page>
         );
       case 'search':

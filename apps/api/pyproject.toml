@@ -60,7 +60,9 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101", "S106"]  # allow assert and hardcoded secrets in tests
+"tests/*" = ["S101", "S106", "I001"]  # allow assert and hardcoded secrets in tests
+"tests/.proposed_test_database.py" = ["B007"]  # proposed test file with unused loop variable
+"tests/test_llm_client.py" = ["B007"]  # existing test file with unused loop variable
 
 [tool.ruff.format]
 quote-style = "double"

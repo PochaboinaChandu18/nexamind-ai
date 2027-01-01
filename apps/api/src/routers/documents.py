@@ -180,7 +180,10 @@ async def action_items(
 ):
     text = body.get("text", "")
     if not text.strip():
-        return {"action_items": []}
+        return {"action_items": [], "action_items_raw": ""}
+
+    raw = ""
+    action_items: list[str] = []
 
     try:
         async with LLMClient() as llm:
@@ -203,10 +206,10 @@ async def action_items(
             else:
                 action_items = []
         except json.JSONDecodeError:
-            action_items = []
+            pass
     except Exception:
-        action_items = []
-    return {"action_items": action_items}
+        pass
+    return {"action_items": action_items, "action_items_raw": raw}
 
 
 @router.post("/organize", status_code=status.HTTP_200_OK)
@@ -224,7 +227,9 @@ async def organize_tasks(
         "this week": ["week", "weekend", "monday", "tuesday", "wednesday", "thursday", "friday"],
         "later": ["later", "next", "soon", "upcoming", "next week"],
     }
-    categorized = {cat: [] for cat in ["Urgent", "Today", "This Week", "Later", "Other"]}
+    categorized: dict[str, list[str]] = {
+        cat: [] for cat in ["Urgent", "Today", "This Week", "Later", "Other"]
+    }
 
     def categorize(item: str) -> str:
         item_lower = item.lower()

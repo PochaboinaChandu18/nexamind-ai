@@ -102,7 +102,6 @@ export async function createConversation(
 ): Promise<Conversation> {
   const res = await authRequest('/chat/conversations', {
     method: 'POST',
-    headers: { Origin: 'http://localhost:5173' },
     body: JSON.stringify({ title, mode, system_prompt }),
   });
   if (!res.ok) throw new Error(`Failed to create conversation: ${res.status}`);
@@ -115,7 +114,6 @@ export async function listConversations(): Promise<{
 }> {
   const res = await authRequest('/chat/conversations', {
     method: 'GET',
-    headers: { Origin: 'http://localhost:5173' },
   });
   if (!res.ok) throw new Error(`Failed to list conversations: ${res.status}`);
   return res.json();
@@ -126,7 +124,6 @@ export async function getMessages(
 ): Promise<{ messages: ChatMessage[]; total_count: number }> {
   const res = await authRequest(`/chat/conversations/${conversationId}/messages`, {
     method: 'GET',
-    headers: { Origin: 'http://localhost:5173' },
   });
   if (!res.ok) throw new Error(`Failed to get messages: ${res.status}`);
   return res.json();
@@ -151,7 +148,6 @@ export async function sendMessage(
 
   const res = await authRequest('/chat/', {
     method: 'POST',
-    headers: { Origin: 'http://localhost:5173' },
     body: JSON.stringify(body),
   });
   if (!res.ok) {
@@ -164,7 +160,6 @@ export async function sendMessage(
 export async function deleteConversation(conversationId: string): Promise<void> {
   const res = await authRequest(`/chat/conversations/${conversationId}`, {
     method: 'DELETE',
-    headers: { Origin: 'http://localhost:5173' },
   });
   if (!res.ok && res.status !== 204)
     throw new Error(`Failed to delete conversation: ${res.status}`);

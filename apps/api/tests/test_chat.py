@@ -837,3 +837,162 @@ def test_chat_rejects_untrusted_origin(authenticated_client_with_user):
             assert response.status_code == 403
         finally:
             app.dependency_overrides.clear()
+
+
+# ============================================================================
+# Web Search Endpoint Tests
+# ============================================================================
+
+
+def test_web_search_requires_auth():
+    """Test that web search endpoint requires authentication."""
+    client = TestClient(create_app())
+
+    async def raise_401():
+        from fastapi import HTTPException
+
+        raise HTTPException(
+            status_code=401, detail="Not authenticated", headers={"WWW-Authenticate": "Bearer"}
+        )
+
+    client.app.dependency_overrides[get_current_user] = raise_401
+
+    response = client.get("/api/v1/chat/search?q=test", headers={"Origin": "http://localhost:5173"})
+    assert response.status_code == 401
+
+
+@patch("src.routers.chat.get_web_search_client")
+def test_web_search_requires_origin(mock_get_client, authenticated_client_with_user):
+    """Test that web search endpoint requires Origin header."""
+    client, test_user_id = authenticated_client_with_user
+
+    response = client.get("/api/v1/chat/search?q=test")
+    assert response.status_code == 403
+
+
+@patch("src.routers.chat.get_web_search_client")
+def test_web_search_requires_trusted_origin(mock_get_client, authenticated_client_with_user):
+    """Test that web search rejects Origin not in allowed list."""
+    client, test_user_id = authenticated_client_with_user
+
+    response = client.get("/api/v1/chat/search?q=test", headers={"Origin": "https://evil.com"})
+    assert response.status_code == 403
+
+
+@patch("src.routers.chat.get_web_search_client")
+def test_web_search_success(mock_get_client, authenticated_client_with_user):
+    """Test successful web search."""
+    client, test_user_id = authenticated_client_with_user
+
+    mock_client = MagicMock()
+    mock_result1 = MagicMock()
+    mock_result1.title = "Result 1"
+    mock_result1.url = "https://example.com/1"
+    mock_result1.content = "Snippet 1"
+    mock_result2 = MagicMock()
+    mock_result2.title = "Result 2"
+    mock_result2.url = "https://example.com/2"
+    mock_result2.content = "Snippet 2"
+    mock_client.search.return_value = [mock_result1, mock_result2]
+    mock_get_client.return_value = mock_client
+
+    try:
+        response = client.get(
+            "/api/v1/chat/search?q=test query", headers={"Origin": "http://localhost:5173"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert "results" in data
+        assert len(data["results"]) == 2
+        assert data["results"][0]["title"] == "Result 1"
+        assert data["results"][0]["url"] == "https://example.com/1"
+        assert data["results"][0]["snippet"] == "Snippet 1"
+    finally:
+        mock_get_client.reset_mock()
+
+
+@patch("src.routers.chat.get_web_search_client")
+def test_web_search_empty_query_returns_400(mock_get_client, authenticated_client_with_user):
+    """Test that empty query returns 400 Bad Request."""
+    client, test_user_id = authenticated_client_with_user
+
+    response = client.get("/api/v1/chat/search?q=", headers={"Origin": "http://localhost:5173"})
+    assert response.status_code == 400
+    assert "search query must not be empty" in response.json()["detail"].lower()
+
+
+@patch("src.routers.chat.get_web_search_client")
+def test_web_search_no_results_returns_empty_list(mock_get_client, authenticated_client_with_user):
+    """Test that NoResultsError returns empty results list."""
+    from src.services.web_search import NoResultsError
+
+    client, test_user_id = authenticated_client_with_user
+
+    mock_client = MagicMock()
+    mock_client.search.side_effect = NoResultsError("No results found")
+    mock_get_client.return_value = mock_client
+
+    try:
+        response = client.get(
+            "/api/v1/chat/search?q=nonexistent", headers={"Origin": "http://localhost:5173"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["results"] == []
+        assert "no results" in data["message"].lower()
+    finally:
+        mock_get_client.reset_mock()
+
+
+@patch("src.routers.chat.get_web_search_client")
+def test_web_search_web_search_error_returns_empty_results(
+    mock_get_client, authenticated_client_with_user
+):
+    """Test that WebSearchError returns empty results gracefully instead of 502."""
+    from src.services.web_search import WebSearchError
+
+    client, test_user_id = authenticated_client_with_user
+
+    mock_client = MagicMock()
+    mock_client.search.side_effect = WebSearchError("API connection failed")
+    mock_get_client.return_value = mock_client
+
+    try:
+        response = client.get(
+            "/api/v1/chat/search?q=test", headers={"Origin": "http://localhost:5173"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["results"] == []
+        assert "temporarily unavailable" in data["message"].lower()
+    finally:
+        mock_get_client.reset_mock()
+
+
+@patch("src.routers.chat.get_web_search_client")
+def test_web_search_rate_limit_error_returns_empty_results(
+    mock_get_client, authenticated_client_with_user
+):
+    """Test that RateLimitError returns empty results gracefully."""
+    from src.services.web_search import RateLimitError
+
+    client, test_user_id = authenticated_client_with_user
+
+    mock_client = MagicMock()
+    mock_client.search.side_effect = RateLimitError("Rate limit exceeded")
+    mock_get_client.return_value = mock_client
+
+    try:
+        response = client.get(
+            "/api/v1/chat/search?q=test", headers={"Origin": "http://localhost:5173"}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["results"] == []
+        assert "temporarily unavailable" in data["message"].lower()
+    finally:
+        mock_get_client.reset_mock()

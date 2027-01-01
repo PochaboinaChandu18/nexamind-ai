@@ -39,7 +39,7 @@ from ..schemas.citations import (
 )
 from ..services.document_upload import DocumentUploadValidator
 from ..services.llm_client import LLMClient
-from ..services.web_search import NoResultsError, WebSearchClient, WebSearchError
+from ..services.web_search import NoResultsError, RateLimitError, WebSearchClient, WebSearchError
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -541,18 +541,31 @@ async def chat(
 
 
 @router.get("/search")
-async def web_search(q: str):
+async def web_search(
+    current_user: Annotated[User, Depends(get_current_user)],
+    q: str,
+    _origin: str = Depends(validate_auth_origin),
+):
     """Perform a web search and return results."""
     if not q or not q.strip():
         raise HTTPException(status_code=400, detail="Search query must not be empty")
     try:
         search_client = get_web_search_client()
         results = search_client.search(q.strip(), max_results=5)
-        return [{"title": r.title, "url": r.url, "snippet": r.content} for r in results]
+        return {
+            "results": [{"title": r.title, "url": r.url, "snippet": r.content} for r in results],
+            "message": None,
+        }
     except NoResultsError as e:
         return {"results": [], "message": str(e)}
     except WebSearchError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from None
+        # Gracefully handle web search errors instead of returning 502
+        # This prevents frontend errors when DuckDuckGo API is unavailable
+        logger.warning(f"Web search failed for query '{q[:50]}': {e}")
+        return {"results": [], "message": "Search temporarily unavailable. Please try again later."}
+    except RateLimitError as e:
+        logger.warning(f"Web search rate limited for query '{q[:50]}': {e}")
+        return {"results": [], "message": "Search temporarily unavailable. Please try again later."}
 
 
 @router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)

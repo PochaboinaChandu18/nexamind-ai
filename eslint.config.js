@@ -10,6 +10,7 @@ export default [
     ignores: [
       'dist/',
       'apps/*/dist/',
+      'packages/*/dist/',
       'node_modules/',
       'coverage/',
       '.venv/',
@@ -48,6 +49,12 @@ export default [
       globals: {
         ...globals.browser,
         ...globals.node,
+        SpeechRecognitionApi: 'readonly',
+        SpeechRecognitionApiConstructor: 'readonly',
+        SpeechRecognitionEvent: 'readonly',
+        SpeechRecognitionErrorEvent: 'readonly',
+        PermissionState: 'readonly',
+        PermissionName: 'readonly',
       },
     },
     plugins: {
