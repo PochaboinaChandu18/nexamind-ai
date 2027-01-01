@@ -222,10 +222,10 @@ async def organize_tasks(
     if not isinstance(items, list) or not items:
         return {"organized": []}
     keywords = {
-        "urgent": ["urgent", "asap", "immediately", "critical", "emergency"],
-        "today": ["today", "tonight", "by today", "by tonight"],
-        "this week": ["week", "weekend", "monday", "tuesday", "wednesday", "thursday", "friday"],
-        "later": ["later", "next", "soon", "upcoming", "next week"],
+        "Urgent": ["urgent", "asap", "immediately", "critical", "emergency"],
+        "Today": ["today", "tonight", "by today", "by tonight"],
+        "This Week": ["week", "weekend", "monday", "tuesday", "wednesday", "thursday", "friday"],
+        "Later": ["later", "next", "soon", "upcoming", "next week"],
     }
     categorized: dict[str, list[str]] = {
         cat: [] for cat in ["Urgent", "Today", "This Week", "Later", "Other"]
@@ -241,6 +241,8 @@ async def organize_tasks(
     for item in items:
         if isinstance(item, str) and item.strip():
             category = categorize(item)
+            if category not in categorized:
+                category = "Other"
             categorized[category].append(item.strip())
     result = []
     for cat in ["Urgent", "Today", "This Week", "Later", "Other"]:

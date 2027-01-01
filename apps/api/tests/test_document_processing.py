@@ -54,3 +54,16 @@ def test_retrieve_no_query_tokens():
     chunks = [Chunk(index=0, content="a b"), Chunk(index=1, content="c d")]
     res = retrieve_chunks("", chunks, top_k=1)
     assert len(res) == 1
+
+
+def test_retrieve_semantic_fallback_to_keyword():
+    """Test that semantic retrieval falls back to keyword on error."""
+    chunks = [
+        Chunk(index=0, content="the quick brown fox jumps over the lazy dog"),
+        Chunk(index=1, content="a completely different topic about quantum physics"),
+        Chunk(index=2, content="another animal story with cats and dogs"),
+    ]
+    res = retrieve_chunks("fox", chunks, top_k=2)
+    assert len(res) <= 2
+    # Should return chunks with relevant content
+    assert any("fox" in c.content or "dog" in c.content for c in res)

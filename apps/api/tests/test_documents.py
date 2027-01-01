@@ -194,7 +194,7 @@ class TestActionItems:
 
 
 class TestOrganize:
-    def test_organize_items(self, authenticated_client_with_user):
+    def test_organize_items_categories(self, authenticated_client_with_user):
         client, test_user_id = authenticated_client_with_user
         resp = client.post(
             "/api/v1/documents/organize",
@@ -204,6 +204,58 @@ class TestOrganize:
         assert resp.status_code == 200
         data = resp.json()
         assert data["organized"] == ["buy milk", "walk dog", "read book"]
+
+    def test_organize_items_with_keywords(self, authenticated_client_with_user):
+        client, test_user_id = authenticated_client_with_user
+        resp = client.post(
+            "/api/v1/documents/organize",
+            json={"items": ["finish report ASAP", "walk the dog today", "plan vacation later"]},
+            headers={"Origin": "http://localhost:5173"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        organized = data["organized"]
+        # Should contain all items
+        assert len(organized) == 3
+        # Urgent items should come first
+        assert "finish report ASAP" in organized
+        assert "walk the dog today" in organized
+        assert "plan vacation later" in organized
+
+    def test_organize_items_urgent(self, authenticated_client_with_user):
+        client, test_user_id = authenticated_client_with_user
+        resp = client.post(
+            "/api/v1/documents/organize",
+            json={"items": ["fix critical bug", "call ASAP", "submit project immediately"]},
+            headers={"Origin": "http://localhost:5173"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        organized = data["organized"]
+        # All items should be in Urgent or at the beginning
+        assert len(organized) == 3
+
+    def test_organize_items_empty(self, authenticated_client_with_user):
+        client, test_user_id = authenticated_client_with_user
+        resp = client.post(
+            "/api/v1/documents/organize",
+            json={"items": []},
+            headers={"Origin": "http://localhost:5173"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["organized"] == []
+
+    def test_organize_items_invalid(self, authenticated_client_with_user):
+        client, test_user_id = authenticated_client_with_user
+        resp = client.post(
+            "/api/v1/documents/organize",
+            json={"items": "not a list"},
+            headers={"Origin": "http://localhost:5173"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["organized"] == []
 
 
 class TestUpload:

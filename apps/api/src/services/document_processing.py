@@ -1,17 +1,18 @@
 """
 Document text extraction and chunking for NexaMind AI.
 
-Handles PDF, DOCX, TXT. Uses only stdlib + already-installed deps.
-PDF/DOCX extraction requires optional libraries; reports blocker if missing.
+Handles PDF, DOCX, TXT. Uses semantic embeddings when available (sentence-transformers).
+Falls back to keyword-overlap retrieval when embeddings unavailable.
 """
 
 import logging
 import re
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Optional
 
 logger = logging.getLogger(__name__)
 
-# Optional dependency detection (no installs)
+# Optional dependency detection (no installs required)
 try:
     import pypdf  # type: ignore
 
@@ -25,6 +26,18 @@ try:
     _DOCX_AVAILABLE = True
 except Exception:
     _DOCX_AVAILABLE = False
+
+# Semantic embedding support - optional, requires sentence_transformers
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
+
+_EMBEDDING_AVAILABLE = True  # noqa: F823
+_embedding_model: "SentenceTransformer | None" = None
+
+try:
+    from sentence_transformers import SentenceTransformer  # type: ignore
+except Exception:
+    _EMBEDDING_AVAILABLE = False  # noqa: F823
 
 
 @dataclass
@@ -117,10 +130,79 @@ def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50) -> list[Chun
     return chunks
 
 
+def _get_embedding_model(
+    model_name: str = "sentence-transformers/all-MiniLM-L6-v2",
+) -> Optional["SentenceTransformer"]:
+    """Lazily load and cache the embedding model."""
+    global _embedding_model
+    if _embedding_model is not None:
+        return _embedding_model
+    if not _EMBEDDING_AVAILABLE:
+        return None
+    try:
+        _embedding_model = SentenceTransformer(model_name)  # type: ignore
+        logger.info("Loaded embedding model: %s", model_name)
+    except Exception as e:
+        logger.warning("Failed to load embedding model %s: %s", model_name, e)
+    return _embedding_model
+
+
+def _compute_embeddings(
+    texts: list[str], model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
+) -> list[list[float]] | None:
+    """Compute embeddings for a list of texts."""
+    model = _get_embedding_model(model_name)
+    if model is None:
+        return None
+    try:
+        embeddings = model.encode(texts, show_progress_bar=False, convert_to_numpy=False)
+        return [emb.tolist() if hasattr(emb, "tolist") else list(emb) for emb in embeddings]
+    except Exception as e:
+        logger.warning("Embedding computation failed: %s", e)
+        return None
+
+
+def _cosine_similarity(a: list[float], b: list[float]) -> float:
+    """Compute cosine similarity between two vectors."""
+    if not a or not b or len(a) != len(b):
+        return 0.0
+    dot: float = sum(x * y for x, y in zip(a, b, strict=False))
+    mag_a: float = sum(x * x for x in a) ** 0.5
+    mag_b: float = sum(y * y for y in b) ** 0.5
+    if mag_a == 0 or mag_b == 0:
+        return 0.0
+    return dot / (mag_a * mag_b)
+
+
 def retrieve_chunks(query: str, chunks: list[Chunk], top_k: int = 5) -> list[Chunk]:
-    """Simple keyword-overlap retrieval (fallback when embeddings unavailable)."""
+    """
+    Retrieve relevant chunks using semantic embeddings (preferred) or keyword overlap (fallback).
+
+    Uses sentence-transformers for semantic similarity when available.
+    Falls back to keyword-overlap comparison when embeddings unavailable.
+    """
     if not chunks:
         return []
+
+    # Try semantic retrieval first
+    chunk_texts = [c.content for c in chunks]
+
+    if _EMBEDDING_AVAILABLE:
+        query_emb = _compute_embeddings([query])
+        chunk_embs = _compute_embeddings(chunk_texts)
+
+        if query_emb and chunk_embs:
+            try:
+                scored = []
+                for i, emb in enumerate(chunk_embs):
+                    sim = _cosine_similarity(query_emb[0], emb)
+                    scored.append((sim, chunks[i]))
+                scored.sort(key=lambda x: x[0], reverse=True)
+                return [c for score, c in scored[:top_k]]
+            except Exception as e:
+                logger.warning("Semantic retrieval failed, falling back to keyword: %s", e)
+
+    # Fallback: keyword-overlap retrieval
     q_tokens = set(re.findall(r"\w+", query.lower()))
     if not q_tokens:
         return chunks[:top_k]
